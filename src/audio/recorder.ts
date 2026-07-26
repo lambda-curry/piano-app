@@ -15,10 +15,12 @@
 export interface RecordedEvent {
   /** Milliseconds from the start of the recording. */
   atMs: number;
-  kind: 'detected' | 'advanced' | 'wrong' | 'expected';
+  kind: 'detected' | 'advanced' | 'wrong' | 'expected' | 'gate' | 'level';
   pitch?: number;
   /** For 'advanced': the step the cursor moved to. */
   step?: number;
+  /** For 'gate': whether it opened or closed. For 'level': the RMS. */
+  value?: number;
 }
 
 export interface SessionMeta {
@@ -105,9 +107,9 @@ export class SessionRecorder {
     if (this.active) this.pending.push(new Float32Array(samples));
   }
 
-  addEvent(kind: RecordedEvent['kind'], pitch?: number, step?: number): void {
+  addEvent(kind: RecordedEvent['kind'], pitch?: number, step?: number, value?: number): void {
     if (!this.active) return;
-    this.events.push({ atMs: Math.round(performance.now() - this.started), kind, pitch, step });
+    this.events.push({ atMs: Math.round(performance.now() - this.started), kind, pitch, step, value });
   }
 
   private drain(): Int16Array {

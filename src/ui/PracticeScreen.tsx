@@ -68,10 +68,14 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const [countdown, setCountdown] = useState(3);
   // Dev only: capture a real session so the detector can be tuned against
   // actual playing rather than synthesised tones.
-  const [recordOn, setRecordOn] = useState(false);
+  // On by default in dev. Two sessions were lost to the toggle simply not being
+  // pressed, and a take that has to be performed again is far more expensive
+  // than an unwanted WAV on a development machine.
+  const [recordOn, setRecordOn] = useState(import.meta.env.DEV);
   const [recordNote, setRecordNote] = useState<string | null>(null);
   const recorder = useRef(new SessionRecorder());
   const recordTicker = useRef<number | null>(null);
+  const gateWasOpen = useRef(false);
   const [showDisplay, setShowDisplay] = useState(false);
 
   const listener = useRef<Listener | null>(null);
@@ -242,6 +246,14 @@ export function PracticeScreen({ piece, onExit }: Props) {
           onLevel: (rms, open) => {
             setLevel(rms);
             setGateOpen(open);
+            // Recorded so a stalled take explains itself: if the gate had shut,
+            // no analysis was running at all and the detector is not the
+            // suspect. Levels go in too, to show whether the mic heard anything.
+            recorder.current.addEvent('level', undefined, undefined, +rms.toFixed(5));
+            if (open !== gateWasOpen.current) {
+              gateWasOpen.current = open;
+              recorder.current.addEvent('gate', undefined, undefined, open ? 1 : 0);
+            }
           },
           onError: (err) => setError(String(err)),
         });
@@ -363,6 +375,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
               {showNames && expected.length > 0 && (
                 <span className="hud-names">{expected.map(midiToName).join(' ')}</span>
               )}
+              {/* Visible while playing, not just before and after: a recording
+                  that silently isn't reaching the server costs a whole take. */}
+              {import.meta.env.DEV && recordNote && <span className="hud-rec">{recordNote}</span>}
             </div>
 
             <div className={`chrome ${chromeUp ? 'up' : ''}`}>
