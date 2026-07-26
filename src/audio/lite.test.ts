@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LiteDetector, SAMPLE_RATE, midiToFreq } from './lite';
 
 /** Must mirror the listener's FAST_WINDOW, or the test measures a fiction. */
-const WINDOW = 2048;
+const WINDOW = 4096;
 /** Samples between analyses: MIN_NEW_SAMPLES in the listener. */
 const HOP = 512;
 

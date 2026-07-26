@@ -16,6 +16,12 @@ const MIN_MIDI = 21; // A0
 const MAX_MIDI = 108; // C8
 const N_HARMONICS = 8;
 
+/** Frames of per-pitch history — ~190ms at the listener's 512-sample hop. */
+const PITCH_HISTORY = 8;
+
+/** How far a pitch's energy must rise above its own recent floor to count. */
+const PITCH_RISE = 2.4;
+
 export const midiToFreq = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export const midiToName = (m: number) => {
@@ -73,6 +79,8 @@ export class LiteDetector {
   private fluxHistory: number[] = [];
   /** Schmitt-trigger latch: false while a strike is still sounding. */
   private armed = true;
+  /** Recent harmonic salience per pitch, for per-pitch onset detection. */
+  private pitchHistory = new Map<number, number[]>();
 
   constructor(size = 8192) {
     this.size = size;
@@ -135,8 +143,13 @@ export class LiteDetector {
    * next. Runs in ~2ms versus ~200ms for full AMT, which is the difference
    * between the cursor moving with the note and moving well after it.
    *
-   * Requires an onset: without it, a note still ringing from a moment ago would
-   * re-trigger on every call.
+   * Detection is per-pitch, not global. An earlier version gated on whole-signal
+   * spectral flux against a running median, which fails precisely when the app
+   * is being used: continuous playing pushes the median up with every attack, so
+   * the bar for detecting the *next* note keeps rising until nothing clears it.
+   * Measured, latency drifted from 11ms on the first note to 156ms by the
+   * eighth, then stalled. Watching each expected pitch against its own recent
+   * floor is immune to that, because a different note's attack cannot move it.
    */
   verify(samples: Float32Array, expected: number[]): { onset: boolean; present: number[]; ms: number } {
     const t0 = performance.now();
@@ -168,7 +181,10 @@ export class LiteDetector {
     this.fluxHistory.push(flux);
     if (this.fluxHistory.length > 43) this.fluxHistory.shift();
     const sorted = [...this.fluxHistory].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    // 25th percentile, not the median: while playing, a large share of recent
+    // frames contain attacks, which drags a median upward until the threshold
+    // outruns the signal. A low percentile tracks the quiet floor between notes.
+    const median = sorted[Math.floor(sorted.length * 0.25)] ?? 0;
 
     // Schmitt trigger. A single strike keeps flux elevated across several
     // consecutive frames, so a bare threshold test reports one note many times —
@@ -210,19 +226,40 @@ export class LiteDetector {
       return score;
     };
 
-    if (onset && total > 1e-3) {
-      for (const midi of expected) {
-        const score = salience(midi);
-        if (score <= total * 0.018) continue;
+    for (const midi of expected) {
+      const score = salience(midi);
 
-        // A note an octave (or two) below deposits real energy on this pitch —
-        // C4 sits exactly on C2's fourth harmonic — so a struck C2 would
-        // otherwise register as the C4 the score is waiting for. If a lower
-        // octave explains the energy better, this pitch isn't really sounding.
-        const shadowed = [12, 24].some((down) => midi - down >= 21 && salience(midi - down) > score * 1.25);
-        if (shadowed) continue;
+      const history = this.pitchHistory.get(midi) ?? [];
+      // The recent minimum is the pre-attack level: it ignores the note's own
+      // sustain (which keeps the mean and median high) and so recovers as soon
+      // as the note decays, letting a genuine re-strike register.
+      const floor = history.length ? Math.min(...history) : Infinity;
 
-        present.push(midi);
+      history.push(score);
+      if (history.length > PITCH_HISTORY) history.shift();
+      this.pitchHistory.set(midi, history);
+
+      // Needs a couple of frames of context before the floor means anything;
+      // otherwise a pitch that is already ringing fires the instant it becomes
+      // the expected note.
+      if (history.length <= 2 || total <= 1e-3) continue;
+      if (score <= total * 0.018) continue;
+      if (score < floor * PITCH_RISE) continue;
+
+      // A note an octave (or two) below deposits real energy on this pitch —
+      // C4 sits exactly on C2's fourth harmonic — so a struck C2 would
+      // otherwise register as the C4 the score is waiting for. If a lower
+      // octave explains the energy better, this pitch isn't really sounding.
+      const shadowed = [12, 24].some((down) => midi - down >= 21 && salience(midi - down) > score * 1.25);
+      if (shadowed) continue;
+
+      present.push(midi);
+    }
+
+    // Forget pitches the score has moved past, so the map can't grow unbounded.
+    if (this.pitchHistory.size > 24) {
+      for (const key of this.pitchHistory.keys()) {
+        if (!expected.includes(key)) this.pitchHistory.delete(key);
       }
     }
 

@@ -1,19 +1,22 @@
 // Turns microphone audio into a clean stream of played notes.
 //
-// Three problems live here:
+// Everything here exists because the score already says what comes next, so the
+// question is never "what note is this?" but "did the expected note just start?"
+// That is answered with a few hundred FFT bin lookups instead of a neural net.
 //
-// 1. Overlapping windows. We analyse a rolling 2s window several times a second,
-//    so one struck note appears in many consecutive results. Onsets are deduped
-//    by (pitch, absolute time) so each strike is reported exactly once.
+// Three problems it has to survive:
 //
-// 2. Noise. The gate skips inference below the calibrated room floor, and the
-//    onset-confidence threshold rejects steady sources — measured against a
-//    synthetic vacuum, motor noise never exceeds 0.44 while struck notes score
-//    0.87+.
+// 1. Repeats. A struck note rings for seconds and is re-analysed many times a
+//    second, so it must be reported exactly once — hence the per-pitch onset
+//    detection, a short dedupe, and a refractory period after each accepted note.
 //
-// 3. Everything else in the room. This is where knowing the score pays: we only
-//    accept pitches the music is about to ask for, plus near neighbours so a
-//    genuine wrong-key press is still caught and reported.
+// 2. Noise. The gate skips analysis entirely below the calibrated room floor,
+//    and requiring a *rise* in a specific pitch's energy ignores steady sources
+//    like a fan or a vacuum, which never rise.
+//
+// 3. Continuous playing. Global thresholds fail here: a running median is pushed
+//    up by the player's own attacks until nothing clears it. Detection is
+//    therefore per-pitch, measured against that pitch's own recent floor.
 
 import { AUDIO_N_SAMPLES } from '../audio/constants';
 import { NoiseGate } from '../audio/gate';
@@ -53,13 +56,18 @@ export interface ListenerCallbacks {
 const FAST_INTERVAL_MS = 16;
 
 /**
- * Analysis window: 2048 samples ≈ 93ms at 22050 Hz.
+ * Analysis window: 4096 samples ≈ 186ms at 22050 Hz.
  *
- * Halved from 4096. A long window smears the onset across its whole duration,
- * which directly becomes detection lag; 2048 still gives ~10.8 Hz bins, ample to
- * confirm energy at a known frequency when summing across harmonics.
+ * Set by frequency resolution, not by latency. Bin spacing is SR/N, so 2048
+ * gives 10.8 Hz bins — and a semitone around C4 spans only ~15 Hz, so adjacent
+ * notes land less than two bins apart and bleed into each other. E4 and F4 were
+ * indistinguishable, which broke stepwise melodies. 4096 halves that to 5.4 Hz.
+ *
+ * The longer window costs little latency here because detection triggers on a
+ * pitch's energy *rising* above its own floor, which happens as soon as the
+ * attack enters the window rather than once it fills.
  */
-const FAST_WINDOW = 2048;
+const FAST_WINDOW = 4096;
 
 /** Analyse only once this many new samples have landed (~23ms of audio). */
 const MIN_NEW_SAMPLES = 512;
