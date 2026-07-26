@@ -24,7 +24,10 @@ export default defineConfig({
         theme_color: '#0e1116',
         background_color: '#0e1116',
         display: 'standalone',
-        orientation: 'portrait',
+        // Landscape is the better reading posture — more measures per line means
+        // fewer breaks — but the library and progress screens read fine upright,
+        // so don't lock her out of either.
+        orientation: 'any',
         start_url: '/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

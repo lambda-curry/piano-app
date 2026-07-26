@@ -5,43 +5,69 @@ import { recordSession } from '../progress/store';
 import type { ScoreTimeline } from '../score/model';
 import type { PieceSource } from '../score/musicxml';
 import { midiToName } from '../audio/lite';
-import { SheetMusic } from './SheetMusic';
+import { SheetMusic, type SheetLayout } from './SheetMusic';
+import { useWakeLock } from './useWakeLock';
+
+const LAYOUT_KEY = 'piano-app.layout';
+const ZOOM_KEY = 'piano-app.zoom';
+const NAMES_KEY = 'piano-app.noteNames';
+/** Relative to the auto-fitted baseline, so 1 means "whatever fits this screen". */
+const ZOOM_STEPS = [0.7, 0.85, 1, 1.2, 1.45];
+
+/** How long revealed controls stay up before getting out of the way again. */
+const CHROME_TIMEOUT_MS = 4000;
 
 interface Props {
   piece: PieceSource;
   onExit: () => void;
 }
 
-type Phase = 'idle' | 'arming' | 'calibrating' | 'playing' | 'done';
+type Phase = 'setup' | 'arming' | 'calibrating' | 'countdown' | 'playing' | 'done';
 
 export function PracticeScreen({ piece, onExit }: Props) {
-  const [phase, setPhase] = useState<Phase>('idle');
+  const [phase, setPhase] = useState<Phase>('setup');
   const [mode, setMode] = useState<Mode>('wait');
+  const [layout, setLayout] = useState<SheetLayout>(
+    () => (localStorage.getItem(LAYOUT_KEY) as SheetLayout) ?? 'scroll',
+  );
+  const [zoomIdx, setZoomIdx] = useState(() => {
+    const saved = Number(localStorage.getItem(ZOOM_KEY));
+    return Number.isInteger(saved) && saved >= 0 && saved < ZOOM_STEPS.length ? saved : 2;
+  });
+  // Off by default: the point of the app is reading the staff, and a permanent
+  // "play E4" readout teaches her to read the readout instead.
+  const [showNames, setShowNames] = useState(() => localStorage.getItem(NAMES_KEY) === '1');
+
   const [timeline, setTimeline] = useState<ScoreTimeline | null>(null);
   const [cursorStep, setCursorStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
   const [gateOpen, setGateOpen] = useState(false);
-  const [lastPlayed, setLastPlayed] = useState<number[]>([]);
   const [results, setResults] = useState<StepResult[]>([]);
-  const [flash, setFlash] = useState<'correct' | 'wrong' | null>(null);
+  const [chromeUp, setChromeUp] = useState(false);
+  const [countdown, setCountdown] = useState(3);
 
   const listener = useRef<Listener | null>(null);
   const matcher = useRef<Matcher | null>(null);
   const tickTimer = useRef<number | null>(null);
+  const chromeTimer = useRef<number | null>(null);
   const timelineLen = useRef(0);
 
-  // Recomputed on every cursor move and phase change; matcher.current is a ref,
-  // so those are the only things that can change what's expected.
+  useWakeLock(phase === 'playing' || phase === 'countdown' || phase === 'calibrating');
+
+  const zoom = ZOOM_STEPS[zoomIdx];
+  const playing = phase === 'playing';
+
   const expected = useMemo(() => matcher.current?.current?.pitches ?? [], [cursorStep, phase]);
+  const progress = timelineLen.current ? Math.min(1, cursorStep / timelineLen.current) : 0;
 
   /**
    * The matcher skips rest-only steps, so its internal index is not the number
    * of cursor.next() calls OSMD needs. StepView.index carries the original
    * timeline position — always drive the visual cursor from that.
    */
-  const syncCursor = useCallback((m: Matcher, timelineLength: number) => {
-    setCursorStep(m.current?.index ?? timelineLength);
+  const syncCursor = useCallback((m: Matcher) => {
+    setCursorStep(m.current?.index ?? timelineLen.current);
   }, []);
 
   const stop = useCallback(async () => {
@@ -56,9 +82,16 @@ export function PracticeScreen({ piece, onExit }: Props) {
   // recording indicator up and drains battery otherwise.
   useEffect(() => () => void stop(), [stop]);
 
+  const revealChrome = useCallback(() => {
+    setChromeUp(true);
+    if (chromeTimer.current !== null) window.clearTimeout(chromeTimer.current);
+    chromeTimer.current = window.setTimeout(() => setChromeUp(false), CHROME_TIMEOUT_MS);
+  }, []);
+
   const finish = useCallback(
     (final: StepResult[]) => {
       setPhase('done');
+      setChromeUp(false);
       setResults(final);
       if (final.length) recordSession(piece.id, final);
       void stop();
@@ -66,24 +99,34 @@ export function PracticeScreen({ piece, onExit }: Props) {
     [piece.id, stop],
   );
 
+  /** Pulse the cursor itself rather than the whole screen: feedback belongs
+   *  where her eyes already are, and a full-screen flash is disorienting. */
+  const pulse = useCallback((ok: boolean) => {
+    const el = document.querySelector<HTMLElement>('#cursorImg-0, img[id^="cursorImg"]');
+    if (!el) return;
+    el.style.transition = 'none';
+    el.style.filter = ok
+      ? 'hue-rotate(65deg) saturate(2.4) brightness(1.1)'
+      : 'hue-rotate(-115deg) saturate(3) brightness(1.1)';
+    window.setTimeout(() => {
+      el.style.transition = 'filter 320ms ease-out';
+      el.style.filter = '';
+    }, 160);
+  }, []);
+
   const handleNotes = useCallback(
     (notes: { pitch: number; at: number; confidence: number }[]) => {
       const m = matcher.current;
       if (!m) return;
 
-      setLastPlayed(notes.map((n) => n.pitch));
       const done = m.observe(notes, performance.now());
-
       if (done.length) {
-        syncCursor(m, timelineLen.current);
-        const worst = done.some((d) => d.outcome !== 'correct');
-        setFlash(worst ? 'wrong' : 'correct');
-        window.setTimeout(() => setFlash(null), 260);
+        syncCursor(m);
+        pulse(!done.some((d) => d.outcome !== 'correct'));
       }
-
       if (m.finished) finish(m.allResults);
     },
-    [finish],
+    [finish, pulse, syncCursor],
   );
 
   const makeMatcher = useCallback(
@@ -98,79 +141,86 @@ export function PracticeScreen({ piece, onExit }: Props) {
     [mode, piece.tempo],
   );
 
+  const runLoop = useCallback(() => {
+    tickTimer.current = window.setInterval(() => {
+      const cur = matcher.current;
+      if (!cur) return;
+      // Keep the detection filter tracking the cursor, and let tempo mode
+      // retire notes whose moment has passed.
+      listener.current?.setTargets(cur.activePitches);
+      const missed = cur.tick(performance.now());
+      if (missed.length) {
+        syncCursor(cur);
+        pulse(false);
+      }
+      if (cur.finished) finish(cur.allResults);
+    }, 120);
+  }, [finish, pulse, syncCursor]);
+
   const begin = useCallback(async () => {
     if (!timeline) return;
     setError(null);
-    setPhase('arming');
+    setResults([]);
+    setCursorStep(0);
 
     // ?silent=1 runs the whole practice loop without the microphone, so the app
     // can be clicked through (and verified) away from a piano.
     const silent = new URLSearchParams(location.search).has('silent');
 
     try {
+      if (!silent) {
+        setPhase('arming');
+        const l = new Listener({
+          onNotes: handleNotes,
+          onLevel: (rms, open) => {
+            setLevel(rms);
+            setGateOpen(open);
+          },
+          onError: (err) => setError(String(err)),
+        });
+        await l.start();
+        listener.current = l;
+
+        // Learn the room before listening for notes — this is what kept the
+        // robot vacuum out of the results.
+        setPhase('calibrating');
+        l.calibrate(3);
+        await new Promise((r) => window.setTimeout(r, 3200));
+      }
+
+      // Tempo mode starts a clock, so she needs a beat to get her hands ready.
+      if (mode === 'tempo') {
+        setPhase('countdown');
+        for (let n = 3; n > 0; n--) {
+          setCountdown(n);
+          await new Promise((r) => window.setTimeout(r, 700));
+        }
+      }
+
+      const m = makeMatcher(timeline);
+      matcher.current = m;
+      listener.current?.setTargets(m.activePitches);
+
+      setPhase('playing');
+      setChromeUp(false);
+      runLoop();
+
       if (silent) {
-        const m = makeMatcher(timeline);
-        matcher.current = m;
-        setCursorStep(0);
-        setResults([]);
-        setPhase('playing');
         (window as unknown as Record<string, unknown>).__practice = {
           play: (pitches: number[]) =>
             handleNotes(pitches.map((p) => ({ pitch: p, at: performance.now(), confidence: 0.9 }))),
           matcher: m,
         };
-        return;
       }
-
-      const l = new Listener({
-        onNotes: handleNotes,
-        onLevel: (rms, open) => {
-          setLevel(rms);
-          setGateOpen(open);
-        },
-        onError: (err) => setError(String(err)),
-      });
-
-      await l.start();
-      listener.current = l;
-
-      // Learn the room before listening for notes — this is what kept the robot
-      // vacuum out of the results.
-      setPhase('calibrating');
-      l.calibrate(3);
-      await new Promise((r) => window.setTimeout(r, 3200));
-
-      const m = makeMatcher(timeline);
-      matcher.current = m;
-      l.setTargets(m.activePitches);
-
-      setCursorStep(0);
-      setResults([]);
-      setPhase('playing');
-
-      tickTimer.current = window.setInterval(() => {
-        const cur = matcher.current;
-        if (!cur) return;
-        // Keep the detection filter tracking the cursor, and let tempo mode
-        // retire notes whose moment has passed.
-        listener.current?.setTargets(cur.activePitches);
-        const missed = cur.tick(performance.now());
-        if (missed.length) {
-          syncCursor(cur, timelineLen.current);
-          setFlash('wrong');
-          window.setTimeout(() => setFlash(null), 260);
-        }
-        if (cur.finished) finish(cur.allResults);
-      }, 120);
     } catch (err) {
-      setPhase('idle');
+      setPhase('setup');
       setError(
         err instanceof DOMException && err.name === 'NotAllowedError'
           ? 'Microphone permission denied. Allow the mic and try again.'
           : String(err),
       );
     }
-  }, [timeline, mode, piece.tempo, handleNotes, finish, makeMatcher]);
+  }, [timeline, mode, handleNotes, makeMatcher, runLoop]);
 
   const restart = useCallback(() => {
     const m = matcher.current;
@@ -178,74 +228,141 @@ export function PracticeScreen({ piece, onExit }: Props) {
     m.seek(0, performance.now());
     setCursorStep(0);
     setResults([]);
+    setChromeUp(false);
   }, []);
+
+  const setZoom = (next: number) => {
+    const clamped = Math.max(0, Math.min(ZOOM_STEPS.length - 1, next));
+    setZoomIdx(clamped);
+    localStorage.setItem(ZOOM_KEY, String(clamped));
+    revealChrome();
+  };
+
+  const toggleLayout = () => {
+    const next: SheetLayout = layout === 'scroll' ? 'paginated' : 'scroll';
+    setLayout(next);
+    localStorage.setItem(LAYOUT_KEY, next);
+  };
+
+  const toggleNames = () => {
+    const next = !showNames;
+    setShowNames(next);
+    localStorage.setItem(NAMES_KEY, next ? '1' : '0');
+    revealChrome();
+  };
 
   const accuracy = results.length
     ? Math.round((results.filter((r) => r.outcome === 'correct').length / results.length) * 100)
     : 0;
 
   return (
-    <div className={`practice ${flash ? `flash-${flash}` : ''}`}>
-      <header className="bar">
-        <button className="ghost" onClick={onExit}>
-          ‹ Library
-        </button>
-        <div className="bar-title">
-          <strong>{piece.title}</strong>
-          <span>{piece.composer}</span>
-        </div>
-        <div className="bar-right">
-          {phase === 'playing' && timeline && (
-            <span className="counter">
-              {Math.min(cursorStep + 1, timeline.steps.length)}/{timeline.steps.length}
-            </span>
-          )}
-        </div>
-      </header>
+    <div className={`practice ${playing ? 'is-playing' : ''}`}>
+      {/* Full-bleed music. During play the chrome floats above it, so revealing
+          controls never reflows the score. */}
+      <div className="stage" onPointerDown={playing ? revealChrome : undefined}>
+        <SheetMusic
+          piece={piece}
+          layout={layout}
+          zoom={zoom}
+          cursorStep={phase === 'setup' ? 0 : cursorStep}
+          onReady={(t) => {
+            setTimeline(t);
+            timelineLen.current = t.steps.length;
+            (window as unknown as Record<string, unknown>).__timeline = t;
+          }}
+          onError={setError}
+        />
 
-      <SheetMusic
-        piece={piece}
-        cursorStep={phase === 'idle' ? 0 : cursorStep}
-        onReady={(t) => {
-          setTimeline(t);
-          timelineLen.current = t.steps.length;
-          // Surfaced for verification: confirms the halfTone->MIDI mapping and
-          // that the timeline lines up with the printed score.
-          (window as unknown as Record<string, unknown>).__timeline = t;
-          console.log(
-            `[score] ${piece.id}: ${t.steps.length} steps, ${t.totalBeats} beats, pitches ${[...t.expectedPitches].sort((a, b) => a - b).join(',')}`,
-          );
-        }}
-        onError={setError}
-      />
+        {playing && (
+          <>
+            <div className="hud-progress">
+              <div style={{ width: `${progress * 100}%` }} />
+            </div>
+
+            <div className={`hud-status ${gateOpen ? 'hearing' : ''}`}>
+              <span className="dot" />
+              {showNames && expected.length > 0 && (
+                <span className="hud-names">{expected.map(midiToName).join(' ')}</span>
+              )}
+            </div>
+
+            <div className={`chrome ${chromeUp ? 'up' : ''}`}>
+              <button className="chrome-btn" onClick={() => void stop().then(onExit)}>
+                Exit
+              </button>
+              <button className="chrome-btn" onClick={restart}>
+                Restart
+              </button>
+              <span className="chrome-gap" />
+              <button className="chrome-btn" onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
+                A−
+              </button>
+              <button
+                className="chrome-btn"
+                onClick={() => setZoom(zoomIdx + 1)}
+                disabled={zoomIdx === ZOOM_STEPS.length - 1}
+              >
+                A+
+              </button>
+              <button className={`chrome-btn ${showNames ? 'on' : ''}`} onClick={toggleNames}>
+                Names
+              </button>
+              <button className="chrome-btn" onClick={() => finish(matcher.current?.allResults ?? [])}>
+                Finish
+              </button>
+            </div>
+
+            {!chromeUp && <div className="tap-hint">tap for controls</div>}
+          </>
+        )}
+
+        {phase === 'countdown' && <div className="countdown">{countdown}</div>}
+      </div>
 
       {error && <div className="alert">{error}</div>}
 
-      {phase === 'idle' && (
-        <div className="panel-bottom">
-          <div className="mode-row">
-            <button className={mode === 'wait' ? 'chip on' : 'chip'} onClick={() => setMode('wait')}>
-              Wait for me
-            </button>
-            <button className={mode === 'tempo' ? 'chip on' : 'chip'} onClick={() => setMode('tempo')}>
-              Keep tempo ({piece.tempo})
+      {phase === 'setup' && (
+        <div className="panel">
+          <div className="rail-head">
+            <strong>{piece.title}</strong>
+            <button className="ghost" onClick={onExit}>
+              Library
             </button>
           </div>
-          <p className="hint">
-            {mode === 'wait'
-              ? 'The music waits until you play each note. No time pressure.'
-              : 'The cursor moves at a steady tempo. Keep up as best you can.'}
-          </p>
+
+          <div className="seg">
+            <button className={mode === 'wait' ? 'on' : ''} onClick={() => setMode('wait')}>
+              Wait for me
+            </button>
+            <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')}>
+              Keep tempo
+            </button>
+          </div>
+
+          <div className="setup-row">
+            <button className="ghost small" onClick={toggleLayout}>
+              {layout === 'scroll' ? 'One long line' : 'Wrapped lines'}
+            </button>
+            <div className="stepper">
+              <button onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
+                A−
+              </button>
+              <button onClick={() => setZoom(zoomIdx + 1)} disabled={zoomIdx === ZOOM_STEPS.length - 1}>
+                A+
+              </button>
+            </div>
+          </div>
+
           <button className="primary" onClick={begin} disabled={!timeline}>
-            {timeline ? 'Start listening' : 'Loading…'}
+            {timeline ? 'Start' : 'Loading…'}
           </button>
         </div>
       )}
 
       {(phase === 'arming' || phase === 'calibrating') && (
-        <div className="panel-bottom">
+        <div className="panel">
           <p className="hint">
-            {phase === 'arming' ? 'Starting microphone…' : 'Listening to the room — stay quiet for a moment.'}
+            {phase === 'arming' ? 'Starting microphone…' : 'Listening to the room — stay quiet a moment.'}
           </p>
           <div className="meter">
             <div style={{ width: `${Math.min(100, level * 400)}%` }} />
@@ -253,38 +370,17 @@ export function PracticeScreen({ piece, onExit }: Props) {
         </div>
       )}
 
-      {phase === 'playing' && (
-        <div className="panel-bottom">
-          <div className="expect-row">
-            <span className="label">Play</span>
-            <span className="expect">{expected.length ? expected.map(midiToName).join(' ') : '—'}</span>
-            <span className={gateOpen ? 'dot on' : 'dot'} title={gateOpen ? 'hearing you' : 'quiet'} />
-          </div>
-          <div className="heard">
-            heard: {lastPlayed.length ? lastPlayed.map(midiToName).join(' ') : '—'}
-          </div>
-          <div className="row-2">
-            <button className="ghost" onClick={restart}>
-              Restart
-            </button>
-            <button className="ghost" onClick={() => finish(matcher.current?.allResults ?? [])}>
-              Finish
-            </button>
-          </div>
-        </div>
-      )}
-
       {phase === 'done' && (
-        <div className="panel-bottom">
+        <div className="panel">
           <div className="score-line">
             <span className="big">{accuracy}%</span>
             <span className="label">
-              {results.filter((r) => r.outcome === 'correct').length} of {results.length} notes
+              {results.filter((r) => r.outcome === 'correct').length} of {results.length}
             </span>
           </div>
           <div className="row-2">
-            <button className="primary" onClick={() => setPhase('idle')}>
-              Practise again
+            <button className="primary" onClick={() => setPhase('setup')}>
+              Again
             </button>
             <button className="ghost" onClick={onExit}>
               Library

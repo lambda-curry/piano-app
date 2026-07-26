@@ -227,23 +227,235 @@ button {
   display: flex;
   flex-direction: column;
   height: 100%;
-  transition: background 120ms;
 }
 
-.practice.flash-correct {
-  background: rgba(63, 185, 80, 0.12);
+/* The music is the interface. Controls float above it so revealing them never
+   reflows the score — a mid-practice relayout would lose her place. */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #fbfbfa;
 }
 
-.practice.flash-wrong {
-  background: rgba(248, 81, 73, 0.12);
+.hud-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+.hud-progress > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 200ms ease-out;
+}
+
+.hud-status {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: rgba(14, 17, 22, 0.06);
+  pointer-events: none;
+}
+
+.hud-status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c3ccd6;
+  transition: background 150ms;
+}
+
+.hud-status.hearing .dot {
+  background: var(--good);
+}
+
+.hud-names {
+  font-size: 15px;
+  font-weight: 700;
+  color: #33404f;
+  font-variant-numeric: tabular-nums;
+}
+
+.tap-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #aab3bd;
+  pointer-events: none;
+  letter-spacing: 0.04em;
+}
+
+.chrome {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  border-radius: 14px;
+  background: rgba(20, 25, 33, 0.93);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  transform: translateY(calc(100% + 16px));
+  opacity: 0;
+  transition:
+    transform 200ms ease-out,
+    opacity 160ms;
+  pointer-events: none;
+}
+
+.chrome.up {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chrome-btn {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.chrome-btn.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+.chrome-btn:disabled {
+  opacity: 0.35;
+}
+
+.chrome-gap {
+  flex: 1;
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 88px;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(251, 251, 250, 0.82);
+  pointer-events: none;
+}
+
+/* ---------- setup / result panel ---------- */
+
+.panel {
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seg {
+  display: flex;
+  gap: 6px;
+  background: #0a0d12;
+  border-radius: 11px;
+  padding: 4px;
+}
+
+.seg button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.seg button.on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.setup-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.setup-row .ghost.small {
+  flex: 1;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+
+.stepper {
+  display: flex;
+  gap: 4px;
+}
+
+.stepper button {
+  min-width: 48px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.stepper button:disabled {
+  opacity: 0.35;
 }
 
 .sheet {
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
   background: #fbfbfa;
   position: relative;
+  min-height: 0;
+}
+
+.sheet-paginated {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* One continuous staff: scroll sideways, never wrap. */
+.sheet-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  align-items: center;
+  scrollbar-width: none;
+  /* Deliberately not scroll-behavior: smooth — it routes the scroll through an
+     animation path that silently no-ops in some engines, and per-note movements
+     are small enough that an immediate jump reads as responsive, not jarring. */
+}
+
+.sheet-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.sheet-scroll .sheet-host {
+  padding: 0 0 0 8px;
 }
 
 .sheet-host {
@@ -434,4 +646,60 @@ button {
   font-variant-numeric: tabular-nums;
   width: 42px;
   text-align: right;
+}
+
+/* ---------- wide / landscape ----------
+   Sheet music is read left-to-right, so when the viewport is wider than it is
+   tall the staff takes the full width and the controls become a narrow
+   right-hand rail. Keyed on aspect ratio rather than a pixel height: it holds
+   across phone sizes, tablets and split-screen, where a fixed max-height
+   silently stops matching. */
+
+@media (min-aspect-ratio: 4 / 3) {
+  /* Setup controls sit beside the music rather than under it: vertical space is
+     the scarce resource in landscape, and the staff wants all of it. */
+  .practice {
+    flex-direction: row;
+  }
+
+  .panel {
+    width: 236px;
+    flex-shrink: 0;
+    border-top: none;
+    border-left: 1px solid var(--line);
+    justify-content: center;
+    overflow-y: auto;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .seg {
+    flex-direction: column;
+  }
+
+  .rail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+
+  .rail-head .ghost {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--accent);
+    border: none;
+  }
+
+  /* Playing state is full-bleed: the panel is gone entirely and only the
+     floating chrome remains. */
+  .practice.is-playing .panel {
+    display: none;
+  }
+}
+
+.rail-head {
+  display: none;
 }
