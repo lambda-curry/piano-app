@@ -49,6 +49,31 @@ export function recordPlugin(): Plugin {
     configureServer(server) {
       const rates = new Map<string, number>();
 
+      // Access log for the handful of requests that matter when a phone in
+      // another room isn't behaving: did it load the page, and did it ever try
+      // to send audio? Guessing from the absence of files can't distinguish
+      // "never recorded" from "recorded but couldn't reach us".
+      server.middlewares.use((req, _res, next) => {
+        const url = req.url ?? '';
+        const interesting =
+          url === '/' || url.startsWith('/__record') || url.startsWith('/src/audio/recorder');
+        if (interesting) {
+          const device = /iPhone|iPad/.test(req.headers['user-agent'] ?? '')
+            ? 'iOS'
+            : /Android/.test(req.headers['user-agent'] ?? '')
+              ? 'Android'
+              : 'desktop';
+          const line = `${new Date().toISOString()} ${device} ${req.method} ${url}\n`;
+          try {
+            mkdirSync(DIR, { recursive: true });
+            appendFileSync(resolve(DIR, 'access.log'), line);
+          } catch {
+            // Logging must never break the request it is observing.
+          }
+        }
+        next();
+      });
+
       server.middlewares.use('/__record/chunk', (req, res) => {
         void (async () => {
           try {

@@ -84,6 +84,9 @@ export interface ListenerCallbacks {
 /** Analyse only once this many new samples have landed (~23ms of audio). */
 const MIN_NEW_SAMPLES = 512;
 
+/** Level-meter update rate. Purely cosmetic, so it stays off the hot path. */
+const LEVEL_REPORT_MS = 150;
+
 export class Listener {
   // The ring buffer stays model-sized so the diagnostics page can still hand a
   // full window to Basic Pitch; live practice only ever reads the tail.
@@ -98,6 +101,8 @@ export class Listener {
   private lastWrongAt = 0;
   private lastAcceptedAt = 0;
   private pendingWrongAt = 0;
+  private lastLevelReport = 0;
+  private lastGateOpen = false;
 
   /** Pitches currently worth accepting; empty means accept anything. */
   private targets = new Set<number>();
@@ -160,7 +165,18 @@ export class Listener {
 
     const level = this.mic.rms();
     const open = this.gate.update(level);
-    this.cb.onLevel?.(level, open);
+
+    // Reported at a fraction of the loop rate. This drives a React state update,
+    // and at the loop's own 16ms cadence that re-renders the practice screen ~60
+    // times a second — the reconciliation then delays the very timer doing the
+    // detection, which shows up as the cursor lagging the playing. A level meter
+    // needs nothing like that resolution.
+    const nowMs = performance.now();
+    if (nowMs - this.lastLevelReport > LEVEL_REPORT_MS || open !== this.lastGateOpen) {
+      this.lastLevelReport = nowMs;
+      this.lastGateOpen = open;
+      this.cb.onLevel?.(level, open);
+    }
 
     const fresh = this.mic.samplesWritten - this.lastAnalysed;
 

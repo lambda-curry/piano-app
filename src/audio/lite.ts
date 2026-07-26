@@ -109,9 +109,20 @@ export class LiteDetector {
   constructor(size = 8192) {
     this.size = size;
     this.window = new Float32Array(size);
+    // Asymmetric Hann: a long rise over the old audio, a short fall over the new.
+    //
+    // A symmetric Hann tapers to zero at *both* ends, so a note that has only
+    // just begun sits exactly where the window weight vanishes and contributes
+    // almost nothing until it is halfway through — roughly 93ms of pure latency
+    // at this size. Skewing the window moves its centre of mass close to the
+    // present while keeping a smooth taper at both edges, so sidelobes stay low
+    // enough to pick weak harmonics out next to strong ones.
+    const risePart = Math.floor(size * 0.85);
     for (let i = 0; i < size; i++) {
-      // Hann — low sidelobes matter when hunting weak harmonics next to strong ones.
-      this.window[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (size - 1)));
+      this.window[i] =
+        i < risePart
+          ? 0.5 * (1 - Math.cos((Math.PI * i) / risePart))
+          : 0.5 * (1 + Math.cos((Math.PI * (i - risePart)) / (size - risePart)));
     }
     this.prevMag = new Float32Array(size / 2);
   }
