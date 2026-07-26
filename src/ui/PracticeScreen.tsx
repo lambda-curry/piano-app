@@ -188,6 +188,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
         setPhase('arming');
         const l = new Listener({
           onNotes: handleNotes,
+          onWrongNote: () => {
+            matcher.current?.markWrong();
+            pulse(false);
+          },
           onLevel: (rms, open) => {
             setLevel(rms);
             setGateOpen(open);

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { LiteDetector, SAMPLE_RATE, midiToFreq } from './lite';
 
-const WINDOW = 4096;
-/** Samples between fast-path polls: 35ms at 22050 Hz. */
-const HOP = Math.round(SAMPLE_RATE * 0.035);
+/** Must mirror the listener's FAST_WINDOW, or the test measures a fiction. */
+const WINDOW = 2048;
+/** Samples between analyses: MIN_NEW_SAMPLES in the listener. */
+const HOP = 512;
 
 /**
  * A signal that is silent, then has a piano-like note struck at `onsetAt`.
@@ -87,8 +88,23 @@ describe('fast score-informed verification', () => {
     }
 
     expect(firstHitSample).toBeGreaterThan(0);
-    // The window trails the strike, so allow the window length plus a poll.
+    // The analysis window trails the strike, so latency is bounded by the window
+    // plus one hop. At 2048/512 that's ~116ms — the reason the window was halved.
     const latencyMs = ((firstHitSample - onsetAt) / SAMPLE_RATE) * 1000;
-    expect(latencyMs).toBeLessThan(260);
+    expect(latencyMs).toBeLessThan(130);
+  });
+
+  it('keeps analysis well inside a poll interval', () => {
+    const d = new LiteDetector(WINDOW);
+    const buf = signal(60, SAMPLE_RATE, 0);
+    const timings: number[] = [];
+    for (let start = 0; start + WINDOW <= buf.length; start += HOP) {
+      const t0 = performance.now();
+      d.verify(buf.subarray(start, start + WINDOW), [60, 64, 67]);
+      timings.push(performance.now() - t0);
+    }
+    const mean = timings.reduce((a, b) => a + b, 0) / timings.length;
+    // Must stay far below the 16ms loop so it never competes with rendering.
+    expect(mean).toBeLessThan(5);
   });
 });

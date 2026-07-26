@@ -5,7 +5,7 @@
 // arbitrary rates; if a device refuses, sampleRate reports what it actually gave
 // us so the caller can react rather than silently analysing wrong-rate audio.
 
-import { AUDIO_SAMPLE_RATE } from './amt';
+import { AUDIO_SAMPLE_RATE } from './constants';
 
 export class Mic {
   private ctx: AudioContext | null = null;
@@ -15,6 +15,7 @@ export class Mic {
   private filled = 0;
   private resamplePos = 0;
   private resampleTail = 0;
+  private written = 0;
   private highpass: BiquadFilterNode | null = null;
 
   /** Cutoff for the rumble filter; 0 disables it. */
@@ -121,6 +122,16 @@ export class Mic {
       this.writeIdx = (this.writeIdx + 1) % this.capacity;
     }
     this.filled = Math.min(this.filled + chunk.length, this.capacity);
+    this.written += chunk.length;
+  }
+
+  /**
+   * Total samples ever captured. Analysing the same audio twice pollutes the
+   * spectral-flux history with zero-change frames, which drags the onset
+   * threshold around, so callers use this to poll only on fresh audio.
+   */
+  get samplesWritten(): number {
+    return this.written;
   }
 
   /** Most recent `n` samples, oldest first. */

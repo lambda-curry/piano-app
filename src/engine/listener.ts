@@ -15,53 +15,55 @@
 //    accept pitches the music is about to ask for, plus near neighbours so a
 //    genuine wrong-key press is still caught and reported.
 
-import { AmtDetector, AUDIO_N_SAMPLES, AUDIO_SAMPLE_RATE } from '../audio/amt';
+import { AUDIO_N_SAMPLES } from '../audio/constants';
 import { NoiseGate } from '../audio/gate';
 import { LiteDetector } from '../audio/lite';
 import { Mic } from '../audio/mic';
 import type { PlayedNote } from './matcher';
 
-/** Window length in ms — the audio span each inference sees. */
-const WINDOW_MS = (AUDIO_N_SAMPLES / AUDIO_SAMPLE_RATE) * 1000;
-
 /** Two strikes of the same pitch closer than this are the same strike. */
 const DEDUPE_MS = 220;
 
-/** How far off a target pitch still counts as "she meant that note". */
-const NEIGHBOUR_SEMITONES = 2;
-
 export interface ListenerCallbacks {
   onNotes: (notes: PlayedNote[]) => void;
+  /** A note was struck, but none of the expected ones. */
+  onWrongNote?: () => void;
   onLevel?: (rms: number, gateOpen: boolean) => void;
   onError?: (err: unknown) => void;
 }
 
-/** Fast-path cadence. Short enough that the cursor moves with the note. */
-const FAST_INTERVAL_MS = 35;
+/** Poll cadence. Fast enough that the limiting factor is the audio, not us. */
+const FAST_INTERVAL_MS = 16;
 
-/** Samples the fast path inspects — ~190ms, enough for a stable spectrum. */
-const FAST_WINDOW = 4096;
+/**
+ * Analysis window: 2048 samples ≈ 93ms at 22050 Hz.
+ *
+ * Halved from 4096. A long window smears the onset across its whole duration,
+ * which directly becomes detection lag; 2048 still gives ~10.8 Hz bins, ample to
+ * confirm energy at a known frequency when summing across harmonics.
+ */
+const FAST_WINDOW = 2048;
+
+/** Analyse only once this many new samples have landed (~23ms of audio). */
+const MIN_NEW_SAMPLES = 512;
 
 export class Listener {
+  // The ring buffer stays model-sized so the diagnostics page can still hand a
+  // full window to Basic Pitch; live practice only ever reads the tail.
   private mic = new Mic(AUDIO_N_SAMPLES);
-  private amt = new AmtDetector();
   private gate = new NoiseGate();
   private lite = new LiteDetector(FAST_WINDOW);
 
   private timer: number | null = null;
-  private slowTimer: number | null = null;
   private running = false;
   private recent = new Map<number, number>();
+  private lastAnalysed = 0;
+  private lastWrongAt = 0;
 
   /** Pitches currently worth accepting; empty means accept anything. */
   private targets = new Set<number>();
 
   constructor(private readonly cb: ListenerCallbacks) {}
-
-  get backend(): string {
-    return this.amtBackend;
-  }
-  private amtBackend = '';
 
   get sampleRate(): number {
     return this.mic.sampleRate;
@@ -80,25 +82,34 @@ export class Listener {
   }
 
   async start(): Promise<void> {
+    // No model to load — practice can begin as soon as the mic is live, which
+    // also removes a ~1s stall before the first note.
     await this.mic.start();
-    this.amtBackend = await this.amt.load();
     this.running = true;
     this.recent.clear();
+    this.lastAnalysed = this.mic.samplesWritten;
     this.loop();
-    this.slowLoop();
   }
 
   async stop(): Promise<void> {
     this.running = false;
     if (this.timer !== null) clearTimeout(this.timer);
-    if (this.slowTimer !== null) clearTimeout(this.slowTimer);
-    this.timer = this.slowTimer = null;
+    this.timer = null;
     await this.mic.stop();
   }
 
   /**
-   * Fast path — answers "did an expected note just start?" in ~2ms, so the
-   * cursor tracks the playing rather than trailing it by half a second.
+   * The whole live detection path: "did an expected note just start?"
+   *
+   * Deliberately no neural net here. Running Basic Pitch on a cadence was the
+   * dominant cost — tfjs WASM executes synchronously on the main thread, so each
+   * ~200-400ms inference starved requestAnimationFrame and delayed this loop.
+   * That showed up as a stuttering scroll and laggy detection even on fast
+   * hardware, because it was contention, not compute capacity.
+   *
+   * Identifying an unexpected pitch is the only thing that needed the model, and
+   * the app doesn't actually need the pitch: an onset that matches nothing
+   * expected is a wrong note, which is all the feedback conveys.
    */
   private loop = (): void => {
     if (!this.running) return;
@@ -107,61 +118,31 @@ export class Listener {
     const open = this.gate.update(level);
     this.cb.onLevel?.(level, open);
 
-    if (open && this.mic.hasFullBuffer && this.targets.size) {
+    const fresh = this.mic.samplesWritten - this.lastAnalysed;
+    if (open && this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
+      this.lastAnalysed = this.mic.samplesWritten;
       const now = performance.now();
-      const { present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);
+      const { onset, present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);
+
       const notes = this.dedupe(
         present.map((pitch) => ({ pitch, at: now, confidence: 0.8 })),
         now,
       );
-      if (notes.length) this.cb.onNotes(notes);
+
+      if (notes.length) {
+        this.cb.onNotes(notes);
+        this.lastWrongAt = 0;
+      } else if (onset && now - this.lastWrongAt > DEDUPE_MS) {
+        // Something was struck and it wasn't what the score asked for.
+        this.lastWrongAt = now;
+        this.cb.onWrongNote?.();
+      }
     }
 
     this.timer = window.setTimeout(this.loop, FAST_INTERVAL_MS);
   };
 
-  /**
-   * Slow path — full transcription. Catches what the fast path structurally
-   * cannot: notes that are *not* expected. Without it a wrong key press would
-   * simply go unnoticed rather than being reported.
-   */
-  private slowLoop = (): void => {
-    if (!this.running) return;
-
-    if (this.gate.state.open && this.mic.hasFullBuffer && !this.amt.inFlight) {
-      const samples = this.mic.read(AUDIO_N_SAMPLES);
-      // Capture the clock before inference so onset times map to when the audio
-      // actually happened, not when the model finished thinking about it.
-      const windowEnd = performance.now();
-
-      void this.amt
-        .analyse(samples)
-        .then((res) => {
-          if (!res || !this.running) return;
-          // Expected notes are the fast path's job; only surface the rest.
-          const unexpected = res.onsetEvents.filter((e) => !this.targets.has(e.pitch));
-          const notes = this.extract(unexpected, windowEnd);
-          if (notes.length) this.cb.onNotes(notes);
-        })
-        .catch((err) => this.cb.onError?.(err));
-    }
-
-    this.slowTimer = window.setTimeout(this.slowLoop, 150);
-  };
-
-  private extract(
-    events: { pitch: number; time: number; confidence: number }[],
-    windowEnd: number,
-  ): PlayedNote[] {
-    const windowStart = windowEnd - WINDOW_MS;
-    const candidates = events
-      .filter((e) => this.accepts(e.pitch))
-      .map((e) => ({ pitch: e.pitch, at: windowStart + e.time * 1000, confidence: e.confidence }));
-    return this.dedupe(candidates, windowEnd);
-  }
-
-  /** One strike per pitch per DEDUPE_MS, shared by both paths so they can't
-   *  report the same note twice. */
+  /** One strike per pitch per DEDUPE_MS. */
   private dedupe(candidates: PlayedNote[], now: number): PlayedNote[] {
     const out: PlayedNote[] = [];
 
@@ -179,14 +160,4 @@ export class Listener {
     return out.sort((a, b) => a.at - b.at);
   }
 
-  private accepts(pitch: number): boolean {
-    if (!this.targets.size) return true;
-    if (this.targets.has(pitch)) return true;
-    // Near neighbours are almost certainly a mis-hit rather than room noise, and
-    // she should be told about those.
-    for (const t of this.targets) {
-      if (Math.abs(t - pitch) <= NEIGHBOUR_SEMITONES) return true;
-    }
-    return false;
-  }
 }

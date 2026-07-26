@@ -188,6 +188,18 @@ export class Matcher {
     return out;
   }
 
+  /**
+   * Record that something was struck that wasn't expected, without knowing which
+   * pitch. Naming the wrong note would need full transcription, which costs far
+   * more than the feedback is worth — "that wasn't it" is the whole message.
+   */
+  markWrong(): void {
+    if (!this.running || this.finished) return;
+    // -1 stands for "an unidentified wrong note", enough to spoil the step's
+    // clean run without polluting per-pitch statistics.
+    if (!this.wrongThisStep.includes(-1)) this.wrongThisStep.push(-1);
+  }
+
   /** Jump the cursor back, e.g. she restarted a measure. */
   seek(stepIndex: number, now: number): void {
     this.cursor = Math.max(0, Math.min(stepIndex, this.steps.length));

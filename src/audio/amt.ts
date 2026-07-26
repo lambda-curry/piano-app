@@ -8,10 +8,8 @@
 import { BasicPitch } from '@spotify/basic-pitch';
 import * as tf from '@tensorflow/tfjs';
 
-export const AUDIO_SAMPLE_RATE = 22050;
-const FFT_HOP = 256;
-export const AUDIO_N_SAMPLES = AUDIO_SAMPLE_RATE * 2 - FFT_HOP; // 43844
-const ANNOTATIONS_FPS = Math.floor(AUDIO_SAMPLE_RATE / FFT_HOP); // 86
+export { AUDIO_SAMPLE_RATE, AUDIO_N_SAMPLES } from './constants';
+import { ANNOTATIONS_FPS } from './constants';
 
 export interface OnsetEvent {
   pitch: number;

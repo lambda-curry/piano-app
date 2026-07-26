@@ -2,7 +2,10 @@
 // The AudioContext is created at 22050 Hz so the browser resamples natively and
 // the model's required rate falls out for free.
 
-const CHUNK = 2048;
+// 256 samples ≈ 12ms at 22050 Hz. Larger chunks mean the ring buffer only
+// updates every chunk, which becomes a hard floor on detection latency — at
+// 2048 the audio arrived in 93ms steps and most polls saw identical data.
+const CHUNK = 256;
 
 class CaptureProcessor extends AudioWorkletProcessor {
   constructor() {
