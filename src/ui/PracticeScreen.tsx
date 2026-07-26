@@ -336,9 +336,12 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const restart = useCallback(() => {
     const m = matcher.current;
     if (!m) return;
-    m.seek(0, performance.now());
+    m.restart(performance.now());
     setCursorStep(0);
     setResults([]);
+    // Clear the marks too, or the previous attempt's reds and yellows stay on
+    // the staff through a run that hasn't made those mistakes.
+    setOutcomes(new Map());
     setChromeUp(false);
   }, []);
 

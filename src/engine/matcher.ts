@@ -292,6 +292,29 @@ export class Matcher {
     this.stepEnteredAt = now;
     this.satisfied.clear();
     this.wrongThisStep = [];
+
+    // Realign the tempo clock so the target step is due *now*.
+    //
+    // Without this the clock still measures from the original start, so seeking
+    // backwards leaves every step between here and there already overdue — and
+    // the next tick retires them all as missed and races the cursor straight
+    // back to where it was. Restarting mid-piece did nothing at all.
+    const step = this.steps[this.cursor];
+    this.startedAt = step ? now - (step.beat / this.opts.tempo) * 60000 : now;
+  }
+
+  /**
+   * Start the piece over from the top.
+   *
+   * Distinct from seek(0): a restart discards the attempt as well as the
+   * position. Otherwise the abandoned run's results stay in the tally and the
+   * final score describes two attempts stitched together.
+   */
+  restart(now: number): void {
+    this.results = [];
+    this.failed.clear();
+    this.unmatchedOnsets = 0;
+    this.seek(0, now);
   }
 
   /**

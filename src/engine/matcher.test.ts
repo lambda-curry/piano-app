@@ -279,6 +279,56 @@ describe('tempo mode', () => {
   });
 });
 
+describe('restarting', () => {
+  it('takes tempo mode back to the beginning rather than racing forward', () => {
+    // The clock used to keep measuring from the original start, so everything
+    // between the top and where she was sat already overdue — one tick retired
+    // them all as missed and put the cursor straight back.
+    const m = new Matcher(steps([[60], [62], [64], [65]]), { mode: 'tempo', tempo: 60 });
+    m.start(0);
+
+    m.tick(4000); // let the clock run well past several steps
+    expect(m.currentIndex).toBeGreaterThan(1);
+
+    m.restart(5000);
+    expect(m.currentIndex).toBe(0);
+    // Immediately after restarting, step 0 is due now — not long overdue.
+    expect(m.tick(5100)).toHaveLength(0);
+    expect(m.currentIndex).toBe(0);
+  });
+
+  it('discards the abandoned attempt', () => {
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+    play(m, 60, 100);
+    expect(m.allResults).toHaveLength(1);
+
+    m.restart(200);
+    expect(m.allResults).toHaveLength(0);
+    expect(m.unmatched).toBe(0);
+  });
+
+  it('forgets fumbles, so an old one cannot be "corrected" later', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+    m.observeWrong(61, 100);
+
+    m.restart(200);
+    play(m, 60, 300);
+    // Step 0 is a clean first-time hit in this run, not a repair of the last.
+    expect(m.allResults[0].outcome).toBe('correct');
+  });
+
+  it('seeking mid-piece aligns the clock to that point', () => {
+    const m = new Matcher(steps([[60], [62], [64], [65]]), { mode: 'tempo', tempo: 60 });
+    m.start(0);
+    m.seek(2, 10_000);
+    expect(m.currentIndex).toBe(2);
+    // Step 2 is due at the moment of the seek, so nothing is overdue yet.
+    expect(m.tick(10_100)).toHaveLength(0);
+  });
+});
+
 describe('robustness', () => {
   it('ignores rest-only steps', () => {
     const m = new Matcher(steps([[60], [], [62]]));

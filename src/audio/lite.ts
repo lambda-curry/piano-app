@@ -218,6 +218,11 @@ export class LiteDetector {
     this.fluxHistory.push(flux);
     if (this.fluxHistory.length > 43) this.fluxHistory.shift();
     const sorted = [...this.fluxHistory].sort((a, b) => a - b);
+    // Kept for identifyStruck, which asks what *else* is sounding on this same
+    // frame. Recomputing the spectrum there would overwrite prevMag above and
+    // silently destroy the next frame's flux.
+    this.lastMag = mag;
+
     // 25th percentile, not the median: while playing, a large share of recent
     // frames contain attacks, which drags a median upward until the threshold
     // outruns the signal. A low percentile tracks the quiet floor between notes.
