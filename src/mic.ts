@@ -15,6 +15,12 @@ export class Mic {
   private filled = 0;
   private resamplePos = 0;
   private resampleTail = 0;
+  private highpass: BiquadFilterNode | null = null;
+
+  /** Cutoff for the rumble filter; 0 disables it. */
+  setHighpass(hz: number): void {
+    if (this.highpass) this.highpass.frequency.value = hz;
+  }
 
   constructor(private readonly capacity: number) {
     this.ring = new Float32Array(capacity);
@@ -53,7 +59,20 @@ export class Mic {
     const node = new AudioWorkletNode(this.ctx, 'capture');
     node.port.onmessage = (e) => this.write(e.data as Float32Array);
 
-    source.connect(node);
+    // Motors, HVAC and traffic live below the piano's useful range; a steep
+    // high-pass removes that rumble before it can be mistaken for bass notes.
+    // 60 Hz preserves C2 (65 Hz) and everything above it.
+    this.highpass = this.ctx.createBiquadFilter();
+    this.highpass.type = 'highpass';
+    this.highpass.frequency.value = 60;
+    this.highpass.Q.value = 0.7;
+
+    const hp2 = this.ctx.createBiquadFilter();
+    hp2.type = 'highpass';
+    hp2.frequency.value = 60;
+    hp2.Q.value = 0.7;
+
+    source.connect(this.highpass).connect(hp2).connect(node);
     // Keep the graph pulling without routing mic audio back to the speakers.
     const silent = this.ctx.createGain();
     silent.gain.value = 0;

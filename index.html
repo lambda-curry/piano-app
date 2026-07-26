@@ -104,6 +104,16 @@
       .tag.good { background: rgba(63,185,80,0.2); color: var(--good); }
       .tag.warn { background: rgba(210,153,34,0.2); color: var(--warn); }
       .tag.bad { background: rgba(248,81,73,0.2); color: var(--bad); }
+      .good-text { color: var(--good); }
+      .warn-text { color: var(--warn); }
+      .slider { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
+      .slider b { color: var(--text); font-variant-numeric: tabular-nums; }
+      .slider input {
+        width: 100%;
+        margin-top: 6px;
+        accent-color: var(--accent);
+        height: 28px;
+      }
     </style>
   </head>
   <body>
@@ -118,9 +128,34 @@
       <button id="toggle-amt" class="secondary">AMT: on</button>
     </div>
     <div class="row">
+      <button id="calibrate" class="secondary">Calibrate room noise (3s)</button>
+    </div>
+    <div class="row">
+      <button id="toggle-gate" class="secondary">Gate: on</button>
+      <button id="toggle-onset" class="secondary">Show: onsets</button>
+    </div>
+    <div class="row">
       <button id="selftest" class="secondary">Run self-test (no mic needed)</button>
     </div>
     <div id="error"></div>
+
+    <div class="panel">
+      <h2><span>Noise rejection</span><span id="gate-state" class="muted">—</span></h2>
+      <div class="kv"><span>room floor</span><span id="gate-floor">not calibrated</span></div>
+      <div class="kv"><span>gate opens above</span><span id="gate-thresh">—</span></div>
+      <label class="slider">
+        <span>onset confidence <b id="onset-th-val">0.70</b></span>
+        <input type="range" id="onset-th" min="20" max="95" step="5" value="70" />
+      </label>
+      <label class="slider">
+        <span>rumble filter <b id="hp-val">60 Hz</b></span>
+        <input type="range" id="hp" min="20" max="200" step="5" value="60" />
+      </label>
+      <label class="slider">
+        <span>note range <b id="range-val">C2–C7</b></span>
+        <input type="range" id="range-lo" min="21" max="72" step="1" value="36" />
+      </label>
+    </div>
 
     <div class="panel" id="selftest-panel">
       <h2>Self-test — synthetic notes</h2>
@@ -142,6 +177,7 @@
     <div class="panel">
       <h2><span>Basic Pitch (full AMT)</span><span id="amt-last" class="muted">—</span></h2>
       <div class="notes" id="amt-notes"><span class="muted">—</span></div>
+      <div class="kv"><span>sustained (incl. noise)</span><span id="amt-held">—</span></div>
       <div class="stats" id="amt-stats">no runs yet</div>
     </div>
 

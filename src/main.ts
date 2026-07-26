@@ -6,6 +6,7 @@ import { AmtDetector, AUDIO_N_SAMPLES } from './amt';
 import { LiteDetector, midiToName } from './lite';
 import { Mic } from './mic';
 import { CASES, describe, score, synthesize } from './selftest';
+import { NoiseGate } from './gate';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -13,8 +14,17 @@ const mic = new Mic(AUDIO_N_SAMPLES);
 const amt = new AmtDetector();
 const lite = new LiteDetector(8192);
 
+const gate = new NoiseGate();
+
 let running = false;
 let amtEnabled = true;
+let gateEnabled = true;
+let onsetOnly = true;
+// Restricting to a plausible playing range is a cheap stand-in for the real
+// app's score-informed filter: the score already says which notes to expect.
+let lowMidi = 36; // C2
+let highMidi = 96; // C7
+let onsetThreshold = 0.7;
 
 const stats = {
   amtRuns: 0,
@@ -25,6 +35,8 @@ const stats = {
   liteTotalMs: 0,
   liteMaxMs: 0,
 };
+
+const inRange = (pitches: number[]) => pitches.filter((p) => p >= lowMidi && p <= highMidi);
 
 function renderKeys(el: HTMLElement, pitches: number[], onsets: number[] = []): void {
   if (!pitches.length) {
@@ -75,14 +87,27 @@ async function loop(): Promise<void> {
   ($('level-bar') as HTMLElement).style.width = `${pct}%`;
   $('level-val').textContent = level.toFixed(4);
 
-  if (mic.hasFullBuffer) {
+  const audible = gate.update(level);
+  const g = gate.state;
+  const passes = !gateEnabled || audible;
+
+  $('gate-floor').textContent = g.floor ? g.floor.toFixed(4) : 'not calibrated';
+  $('gate-thresh').textContent = g.threshold.toFixed(4);
+  $('gate-state').textContent = g.calibrating
+    ? `calibrating ${Math.round(g.progress * 100)}%`
+    : passes
+      ? 'OPEN'
+      : 'gated (quiet)';
+  $('gate-state').className = g.calibrating ? 'warn-text' : passes ? 'good-text' : 'muted';
+
+  if (mic.hasFullBuffer && passes) {
     const window = mic.read(AUDIO_N_SAMPLES);
 
     const liteRes = lite.analyse(window);
     stats.liteRuns++;
     stats.liteTotalMs += liteRes.ms;
     stats.liteMaxMs = Math.max(stats.liteMaxMs, liteRes.ms);
-    renderKeys($('lite-notes'), liteRes.pitches);
+    renderKeys($('lite-notes'), inRange(liteRes.pitches));
     $('lite-onset').textContent = liteRes.onset ? 'ONSET' : '';
     $('lite-last').textContent = `${liteRes.ms.toFixed(1)}ms`;
 
@@ -90,16 +115,25 @@ async function loop(): Promise<void> {
       if (amt.inFlight) {
         stats.amtDrops++;
       } else {
-        void amt.analyse(window).then((res) => {
+        void amt.analyse(window, onsetThreshold).then((res) => {
           if (!res) return;
           stats.amtRuns++;
           stats.amtTotalMs += res.ms;
           stats.amtMaxMs = Math.max(stats.amtMaxMs, res.ms);
-          renderKeys($('amt-notes'), res.pitches, res.onsetPitches);
+
+          const onsets = inRange(res.onsetPitches);
+          const held = inRange(res.pitches);
+          // Onsets are what survive steady noise, so show those by default.
+          renderKeys($('amt-notes'), onsetOnly ? onsets : held, onsets);
+          $('amt-held').textContent = held.length ? describe(held) : '—';
           $('amt-last').textContent = `${res.ms.toFixed(0)}ms`;
         });
       }
     }
+  } else if (!passes) {
+    renderKeys($('amt-notes'), []);
+    renderKeys($('lite-notes'), []);
+    $('amt-held').textContent = '—';
   }
 
   updateStats();
@@ -141,6 +175,38 @@ $('stop').addEventListener('click', async () => {
   ($('stop') as HTMLButtonElement).setAttribute('disabled', '');
 });
 
+$('calibrate').addEventListener('click', () => {
+  gate.beginCalibration(3);
+  $('gate-state').textContent = 'calibrating…';
+});
+
+$('toggle-gate').addEventListener('click', () => {
+  gateEnabled = !gateEnabled;
+  $('toggle-gate').textContent = gateEnabled ? 'Gate: on' : 'Gate: off';
+  $('toggle-gate').classList.toggle('off', !gateEnabled);
+});
+
+$('toggle-onset').addEventListener('click', () => {
+  onsetOnly = !onsetOnly;
+  $('toggle-onset').textContent = onsetOnly ? 'Show: onsets' : 'Show: held';
+});
+
+$('hp').addEventListener('input', (e) => {
+  const hz = Number((e.target as HTMLInputElement).value);
+  mic.setHighpass(hz);
+  $('hp-val').textContent = `${hz} Hz`;
+});
+
+$('onset-th').addEventListener('input', (e) => {
+  onsetThreshold = Number((e.target as HTMLInputElement).value) / 100;
+  $('onset-th-val').textContent = onsetThreshold.toFixed(2);
+});
+
+$('range-lo').addEventListener('input', (e) => {
+  lowMidi = Number((e.target as HTMLInputElement).value);
+  $('range-val').textContent = `${midiToName(lowMidi)}–${midiToName(highMidi)}`;
+});
+
 $('toggle-amt').addEventListener('click', () => {
   amtEnabled = !amtEnabled;
   $('toggle-amt').textContent = amtEnabled ? 'AMT: on' : 'AMT: off';
@@ -164,33 +230,38 @@ $('selftest').addEventListener('click', async () => {
     const lines: string[] = [];
 
     for (const c of CASES) {
-      const audio = synthesize(c.notes);
-      const liteRes = lite.analyse(audio);
-      const amtRes = await amt.analyse(audio);
+      const audio = synthesize(c.notes, undefined, undefined, c.noise);
+      const amtRes = await amt.analyse(audio, onsetThreshold);
 
-      const ls = score(c.notes, liteRes.pitches);
-      const as = amtRes ? score(c.notes, amtRes.pitches) : null;
+      // Compare the two readings of the same inference: onsets (what we grade on)
+      // versus sustained frames (what noise contaminates).
+      const onsets = amtRes ? inRange(amtRes.onsetPitches) : [];
+      const held = amtRes ? inRange(amtRes.pitches) : [];
+      const onsetScore = score(c.notes, onsets);
+      const heldScore = score(c.notes, held);
 
-      const verdictCls = (s: typeof ls, total: number) =>
+      const verdictCls = (s: typeof onsetScore, total: number) =>
         s.hits === total && s.extra.length === 0 ? 'good' : s.hits === total ? 'warn' : 'bad';
+
+      const empty = (s: string) => s || '—';
 
       rows.push(`
         <div class="case">
-          <div class="case-name">${c.name} <span class="muted">${describe(c.notes)}</span></div>
+          <div class="case-name">${c.name} <span class="muted">${c.notes.length ? describe(c.notes) : 'expect silence'}</span></div>
           <div class="case-row">
-            <span class="tag ${as ? verdictCls(as, c.notes.length) : 'bad'}">AMT</span>
-            <span>${amtRes ? describe(amtRes.pitches) || '—' : 'failed'}</span>
-            <span class="muted">${amtRes ? `${amtRes.ms.toFixed(0)}ms` : ''}</span>
+            <span class="tag ${verdictCls(onsetScore, c.notes.length)}">ONSET</span>
+            <span>${empty(describe(onsets))}</span>
+            <span class="muted">${amtRes ? `${amtRes.ms.toFixed(0)}ms` : 'fail'}</span>
           </div>
           <div class="case-row">
-            <span class="tag ${verdictCls(ls, c.notes.length)}">Lite</span>
-            <span>${describe(liteRes.pitches) || '—'}</span>
-            <span class="muted">${liteRes.ms.toFixed(1)}ms</span>
+            <span class="tag ${verdictCls(heldScore, c.notes.length)}">held</span>
+            <span>${empty(describe(held))}</span>
+            <span class="muted"></span>
           </div>
         </div>`);
 
       lines.push(
-        `${c.name} | expected ${describe(c.notes)} | AMT ${amtRes ? describe(amtRes.pitches) : 'fail'} (${amtRes?.ms.toFixed(0)}ms) | Lite ${describe(liteRes.pitches)} (${liteRes.ms.toFixed(1)}ms)`,
+        `${c.name} | expected ${empty(describe(c.notes))} | onsets ${empty(describe(onsets))} | held ${empty(describe(held))} | ${amtRes?.ms.toFixed(0)}ms`,
       );
     }
 

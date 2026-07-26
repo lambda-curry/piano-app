@@ -28,9 +28,21 @@ function renderNote(buf: Float32Array, midi: number, amp: number, sr: number): v
   }
 }
 
-export function synthesize(midiNotes: number[], sr = AUDIO_SAMPLE_RATE, n = AUDIO_N_SAMPLES): Float32Array {
+export function synthesize(
+  midiNotes: number[],
+  sr = AUDIO_SAMPLE_RATE,
+  n = AUDIO_N_SAMPLES,
+  withNoise = false,
+): Float32Array {
   const buf = new Float32Array(n);
   for (const m of midiNotes) renderNote(buf, m, 0.5, sr);
+
+  if (withNoise) {
+    const noise = synthesizeNoise(sr, n);
+    // Loud enough to matter without burying the notes — roughly what a vacuum in
+    // the next room does to a phone mic on the piano.
+    for (let i = 0; i < n; i++) buf[i] += noise[i] * 0.55;
+  }
 
   // Attack transient — the onset energy real detectors key off.
   for (let i = 0; i < Math.min(220, n); i++) buf[i] *= i / 220;
@@ -42,9 +54,40 @@ export function synthesize(midiNotes: number[], sr = AUDIO_SAMPLE_RATE, n = AUDI
   return buf;
 }
 
+/**
+ * Motor noise: low-frequency-weighted broadband hum with a few harmonics, the
+ * shape a vacuum or fan actually makes. Crucially it has no attack — energy just
+ * exists — which is why onset-based detection should ignore it entirely.
+ */
+export function synthesizeNoise(sr = AUDIO_SAMPLE_RATE, n = AUDIO_N_SAMPLES): Float32Array {
+  const buf = new Float32Array(n);
+
+  // Motor whine: a few steady low partials, no onset.
+  for (const f of [48, 96, 144, 210, 320]) {
+    const a = 0.3 / Math.sqrt(f / 48);
+    const phase = f * 0.37;
+    for (let i = 0; i < n; i++) buf[i] += a * Math.sin(2 * Math.PI * f * (i / sr) + phase);
+  }
+
+  // Brushes/airflow: pink-ish broadband.
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    const white = Math.random() * 2 - 1;
+    last = 0.97 * last + 0.03 * white;
+    buf[i] += last * 2.2;
+  }
+
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(buf[i]));
+  if (peak > 0) for (let i = 0; i < n; i++) buf[i] = (buf[i] / peak) * 0.5;
+
+  return buf;
+}
+
 export interface TestCase {
   name: string;
   notes: number[];
+  noise?: boolean;
 }
 
 export const CASES: TestCase[] = [
@@ -53,6 +96,8 @@ export const CASES: TestCase[] = [
   { name: 'C major triad', notes: [60, 64, 67] },
   { name: 'Octaves C3+C4', notes: [48, 60] },
   { name: 'Two hands (C3 + C4/E4/G4)', notes: [48, 60, 64, 67] },
+  { name: 'Robot vacuum, nobody playing', notes: [], noise: true },
+  { name: 'C4 played over vacuum noise', notes: [60], noise: true },
 ];
 
 export const describe = (notes: number[]) => notes.map(midiToName).join(' ');
