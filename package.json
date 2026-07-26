@@ -1,0 +1,37 @@
+{
+  "name": "piano-app",
+  "version": "1.0.0",
+  "description": "Sheet-music reading trainer that listens — local-only PWA for Jackie",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem minip3.tail769eb9.ts.net"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.33.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.1.5"
+  },
+  "dependencies": {
+    "@spotify/basic-pitch": "^1.0.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@tensorflow/tfjs": "4.22.0",
+      "@tensorflow/tfjs-core": "4.22.0",
+      "@tensorflow/tfjs-converter": "4.22.0",
+      "@tensorflow/tfjs-backend-webgl": "4.22.0",
+      "@tensorflow/tfjs-backend-cpu": "4.22.0"
+    }
+  }
+}

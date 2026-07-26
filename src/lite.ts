@@ -1,0 +1,185 @@
+// Candidate 2: cheap score-informed detection.
+//
+// Rather than transcribing everything, answer the narrower question the app
+// actually asks: "did the expected notes just get played?" That needs only an
+// onset trigger plus harmonic evidence at specific pitches, which is orders of
+// magnitude cheaper than a neural net.
+//
+// The trap this has to survive: a C fundamental deposits real energy at G and E
+// (harmonics 3 and 5), so naive per-pitch energy reports phantom chords. The
+// defence here is iterative harmonic subtraction — the strongest pitch claims
+// its own harmonic series, and whatever is left has to stand on its own.
+
+export const SAMPLE_RATE = 22050;
+
+const MIN_MIDI = 21; // A0
+const MAX_MIDI = 108; // C8
+const N_HARMONICS = 8;
+
+export const midiToFreq = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+
+export const midiToName = (m: number) => {
+  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  return `${names[m % 12]}${Math.floor(m / 12) - 1}`;
+};
+
+/** In-place iterative radix-2 FFT. */
+function fft(re: Float32Array, im: Float32Array): void {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len;
+    const wRe = Math.cos(ang);
+    const wIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let curRe = 1;
+      let curIm = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const uRe = re[i + j];
+        const uIm = im[i + j];
+        const vRe = re[i + j + len / 2] * curRe - im[i + j + len / 2] * curIm;
+        const vIm = re[i + j + len / 2] * curIm + im[i + j + len / 2] * curRe;
+        re[i + j] = uRe + vRe;
+        im[i + j] = uIm + vIm;
+        re[i + j + len / 2] = uRe - vRe;
+        im[i + j + len / 2] = uIm - vIm;
+        const nextRe = curRe * wRe - curIm * wIm;
+        curIm = curRe * wIm + curIm * wRe;
+        curRe = nextRe;
+      }
+    }
+  }
+}
+
+export interface LiteResult {
+  pitches: number[];
+  onset: boolean;
+  flux: number;
+  ms: number;
+}
+
+export class LiteDetector {
+  private readonly size: number;
+  private readonly window: Float32Array;
+  private prevMag: Float32Array;
+  private fluxHistory: number[] = [];
+
+  constructor(size = 8192) {
+    this.size = size;
+    this.window = new Float32Array(size);
+    for (let i = 0; i < size; i++) {
+      // Hann — low sidelobes matter when hunting weak harmonics next to strong ones.
+      this.window[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (size - 1)));
+    }
+    this.prevMag = new Float32Array(size / 2);
+  }
+
+  get frameSize(): number {
+    return this.size;
+  }
+
+  analyse(samples: Float32Array): LiteResult {
+    const t0 = performance.now();
+    const n = this.size;
+    const re = new Float32Array(n);
+    const im = new Float32Array(n);
+
+    const offset = Math.max(0, samples.length - n);
+    for (let i = 0; i < n; i++) {
+      re[i] = (samples[offset + i] ?? 0) * this.window[i];
+    }
+
+    fft(re, im);
+
+    const half = n / 2;
+    const mag = new Float32Array(half);
+    for (let i = 0; i < half; i++) {
+      mag[i] = Math.hypot(re[i], im[i]);
+    }
+
+    // Spectral flux: only rising energy counts, so decaying notes don't retrigger.
+    let flux = 0;
+    for (let i = 0; i < half; i++) {
+      const d = mag[i] - this.prevMag[i];
+      if (d > 0) flux += d;
+    }
+    this.prevMag = mag;
+
+    this.fluxHistory.push(flux);
+    if (this.fluxHistory.length > 43) this.fluxHistory.shift();
+    const sorted = [...this.fluxHistory].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const onset = this.fluxHistory.length > 8 && flux > median * 2.2 && flux > 0.6;
+
+    const pitches = this.estimatePitches(mag);
+
+    return { pitches, onset, flux, ms: performance.now() - t0 };
+  }
+
+  /**
+   * Harmonic-sum salience with iterative subtraction. Each accepted pitch removes
+   * the energy its own harmonics explain, so a triad's upper notes must show
+   * evidence beyond what the root already accounts for.
+   */
+  private estimatePitches(mag: Float32Array): number[] {
+    const half = mag.length;
+    const binHz = SAMPLE_RATE / this.size;
+    const residual = Float32Array.from(mag);
+
+    let total = 0;
+    for (let i = 0; i < half; i++) total += mag[i];
+    if (total < 1e-3) return [];
+
+    const found: number[] = [];
+
+    for (let iter = 0; iter < 6; iter++) {
+      let bestMidi = -1;
+      let bestScore = 0;
+
+      for (let midi = MIN_MIDI; midi <= MAX_MIDI; midi++) {
+        const f0 = midiToFreq(midi);
+        if (f0 * 2 > SAMPLE_RATE / 2) break;
+
+        let score = 0;
+        for (let h = 1; h <= N_HARMONICS; h++) {
+          const bin = Math.round((f0 * h) / binHz);
+          if (bin >= half) break;
+          let peak = 0;
+          for (let d = -1; d <= 1; d++) {
+            const b = bin + d;
+            if (b >= 0 && b < half) peak = Math.max(peak, residual[b]);
+          }
+          score += peak / h; // higher harmonics carry less weight
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestMidi = midi;
+        }
+      }
+
+      if (bestMidi < 0 || bestScore < total * 0.02) break;
+
+      found.push(bestMidi);
+
+      const f0 = midiToFreq(bestMidi);
+      for (let h = 1; h <= N_HARMONICS; h++) {
+        const bin = Math.round((f0 * h) / binHz);
+        if (bin >= half) break;
+        for (let d = -2; d <= 2; d++) {
+          const b = bin + d;
+          if (b >= 0 && b < half) residual[b] = 0;
+        }
+      }
+    }
+
+    return found.sort((a, b) => a - b);
+  }
+}
