@@ -19,7 +19,6 @@
 //    therefore per-pitch, measured against that pitch's own recent floor.
 
 import { AUDIO_N_SAMPLES, AUDIO_SAMPLE_RATE } from '../audio/constants';
-import { NoiseGate } from '../audio/gate';
 import { LiteDetector } from '../audio/lite';
 import { Mic } from '../audio/mic';
 import type { PlayedNote } from './matcher';
@@ -87,11 +86,17 @@ const MIN_NEW_SAMPLES = 512;
 /** Level-meter update rate. Purely cosmetic, so it stays off the hot path. */
 const LEVEL_REPORT_MS = 150;
 
+/**
+ * RMS above which the "hearing you" dot lights. Indicator only — a measured
+ * session had struck notes peaking at 0.006-0.013 against a room floor near
+ * 0.001, so this sits well below the quietest note rather than near it.
+ */
+const HEARING_LEVEL = 0.002;
+
 export class Listener {
   // The ring buffer stays model-sized so the diagnostics page can still hand a
   // full window to Basic Pitch; live practice only ever reads the tail.
   private mic = new Mic(AUDIO_N_SAMPLES);
-  private gate = new NoiseGate();
   private lite = new LiteDetector(FAST_WINDOW);
 
   private timer: number | null = null;
@@ -113,10 +118,6 @@ export class Listener {
     return this.mic.sampleRate;
   }
 
-  get gateState() {
-    return this.gate.state;
-  }
-
   setTargets(pitches: Iterable<number>): void {
     this.targets = new Set(pitches);
   }
@@ -124,10 +125,6 @@ export class Listener {
   /** Dev-mode session recording: receives the same audio the detector sees. */
   set onCapture(fn: ((samples: Float32Array) => void) | null) {
     this.mic.onCapture = fn;
-  }
-
-  calibrate(seconds = 3): void {
-    this.gate.beginCalibration(seconds);
   }
 
   async start(): Promise<void> {
@@ -164,7 +161,9 @@ export class Listener {
     if (!this.running) return;
 
     const level = this.mic.rms();
-    const open = this.gate.update(level);
+    // Kept only to drive the "hearing you" indicator, so the player can tell the
+    // mic is picking something up. It no longer gates anything.
+    const open = level > HEARING_LEVEL;
 
     // Reported at a fraction of the loop rate. This drives a React state update,
     // and at the loop's own 16ms cadence that re-renders the practice screen ~60
@@ -180,7 +179,17 @@ export class Listener {
 
     const fresh = this.mic.samplesWritten - this.lastAnalysed;
 
-    if (open && this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
+    // No gate on the detection path.
+    //
+    // It existed to avoid spending ~200ms of neural-net inference on silence.
+    // That cost is gone — this path is ~2ms — and a recorded session showed the
+    // gate doing real damage: struck notes peaked at 0.006-0.013 RMS against a
+    // ~0.006 threshold, so it opened only at the very tip of each attack and
+    // shut again within a few hundred milliseconds, swallowing notes played in
+    // between. Steady noise is already rejected by construction, because
+    // detection requires a *rise* in a specific pitch and a fan or a vacuum
+    // never rises.
+    if (this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
       this.lastAnalysed = this.mic.samplesWritten;
       const now = performance.now();
       const { onset, present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);

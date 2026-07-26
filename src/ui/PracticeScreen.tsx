@@ -34,7 +34,7 @@ interface Props {
   onExit: () => void;
 }
 
-type Phase = 'setup' | 'arming' | 'calibrating' | 'countdown' | 'playing' | 'done';
+type Phase = 'setup' | 'arming' | 'countdown' | 'playing' | 'done';
 
 export function PracticeScreen({ piece, onExit }: Props) {
   const [phase, setPhase] = useState<Phase>('setup');
@@ -84,7 +84,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const chromeTimer = useRef<number | null>(null);
   const timelineLen = useRef(0);
 
-  useWakeLock(phase === 'playing' || phase === 'countdown' || phase === 'calibrating');
+  useWakeLock(phase === 'playing' || phase === 'countdown');
 
   const zoom = ZOOM_STEPS[zoomIdx];
   const playing = phase === 'playing';
@@ -274,11 +274,11 @@ export function PracticeScreen({ piece, onExit }: Props) {
           );
         }
 
-        // Learn the room before listening for notes — this is what kept the
-        // robot vacuum out of the results.
-        setPhase('calibrating');
-        l.calibrate(3);
-        await new Promise((r) => window.setTimeout(r, 3200));
+        // No room calibration. It bought a noise gate that is no longer used,
+        // and cost 3.2 seconds during which the matcher did not yet exist — so
+        // anything played in that window was not merely missed but never
+        // listened for. A recorded session showed three notes lost that way,
+        // and every note after them out of step.
       }
 
       // Tempo mode starts a clock, so she needs a beat to get her hands ready.
@@ -524,11 +524,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
         </div>
       )}
 
-      {(phase === 'arming' || phase === 'calibrating') && (
+      {phase === 'arming' && (
         <div className="panel">
-          <p className="hint">
-            {phase === 'arming' ? 'Starting microphone…' : 'Listening to the room — stay quiet a moment.'}
-          </p>
+          <p className="hint">Starting microphone…</p>
           <div className="meter">
             <div style={{ width: `${Math.min(100, level * 400)}%` }} />
           </div>
