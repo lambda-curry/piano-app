@@ -17,6 +17,7 @@
 
 import { AmtDetector, AUDIO_N_SAMPLES, AUDIO_SAMPLE_RATE } from '../audio/amt';
 import { NoiseGate } from '../audio/gate';
+import { LiteDetector } from '../audio/lite';
 import { Mic } from '../audio/mic';
 import type { PlayedNote } from './matcher';
 
@@ -35,12 +36,20 @@ export interface ListenerCallbacks {
   onError?: (err: unknown) => void;
 }
 
+/** Fast-path cadence. Short enough that the cursor moves with the note. */
+const FAST_INTERVAL_MS = 35;
+
+/** Samples the fast path inspects — ~190ms, enough for a stable spectrum. */
+const FAST_WINDOW = 4096;
+
 export class Listener {
   private mic = new Mic(AUDIO_N_SAMPLES);
   private amt = new AmtDetector();
   private gate = new NoiseGate();
+  private lite = new LiteDetector(FAST_WINDOW);
 
   private timer: number | null = null;
+  private slowTimer: number | null = null;
   private running = false;
   private recent = new Map<number, number>();
 
@@ -76,15 +85,21 @@ export class Listener {
     this.running = true;
     this.recent.clear();
     this.loop();
+    this.slowLoop();
   }
 
   async stop(): Promise<void> {
     this.running = false;
     if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
+    if (this.slowTimer !== null) clearTimeout(this.slowTimer);
+    this.timer = this.slowTimer = null;
     await this.mic.stop();
   }
 
+  /**
+   * Fast path — answers "did an expected note just start?" in ~2ms, so the
+   * cursor tracks the playing rather than trailing it by half a second.
+   */
   private loop = (): void => {
     if (!this.running) return;
 
@@ -92,7 +107,28 @@ export class Listener {
     const open = this.gate.update(level);
     this.cb.onLevel?.(level, open);
 
-    if (open && this.mic.hasFullBuffer && !this.amt.inFlight) {
+    if (open && this.mic.hasFullBuffer && this.targets.size) {
+      const now = performance.now();
+      const { present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);
+      const notes = this.dedupe(
+        present.map((pitch) => ({ pitch, at: now, confidence: 0.8 })),
+        now,
+      );
+      if (notes.length) this.cb.onNotes(notes);
+    }
+
+    this.timer = window.setTimeout(this.loop, FAST_INTERVAL_MS);
+  };
+
+  /**
+   * Slow path — full transcription. Catches what the fast path structurally
+   * cannot: notes that are *not* expected. Without it a wrong key press would
+   * simply go unnoticed rather than being reported.
+   */
+  private slowLoop = (): void => {
+    if (!this.running) return;
+
+    if (this.gate.state.open && this.mic.hasFullBuffer && !this.amt.inFlight) {
       const samples = this.mic.read(AUDIO_N_SAMPLES);
       // Capture the clock before inference so onset times map to when the audio
       // actually happened, not when the model finished thinking about it.
@@ -102,13 +138,15 @@ export class Listener {
         .analyse(samples)
         .then((res) => {
           if (!res || !this.running) return;
-          const notes = this.extract(res.onsetEvents, windowEnd);
+          // Expected notes are the fast path's job; only surface the rest.
+          const unexpected = res.onsetEvents.filter((e) => !this.targets.has(e.pitch));
+          const notes = this.extract(unexpected, windowEnd);
           if (notes.length) this.cb.onNotes(notes);
         })
         .catch((err) => this.cb.onError?.(err));
     }
 
-    this.timer = window.setTimeout(this.loop, 100);
+    this.slowTimer = window.setTimeout(this.slowLoop, 150);
   };
 
   private extract(
@@ -116,21 +154,26 @@ export class Listener {
     windowEnd: number,
   ): PlayedNote[] {
     const windowStart = windowEnd - WINDOW_MS;
+    const candidates = events
+      .filter((e) => this.accepts(e.pitch))
+      .map((e) => ({ pitch: e.pitch, at: windowStart + e.time * 1000, confidence: e.confidence }));
+    return this.dedupe(candidates, windowEnd);
+  }
+
+  /** One strike per pitch per DEDUPE_MS, shared by both paths so they can't
+   *  report the same note twice. */
+  private dedupe(candidates: PlayedNote[], now: number): PlayedNote[] {
     const out: PlayedNote[] = [];
 
-    for (const e of events) {
-      if (!this.accepts(e.pitch)) continue;
-
-      const at = windowStart + e.time * 1000;
-      const last = this.recent.get(e.pitch);
-      if (last !== undefined && Math.abs(at - last) < DEDUPE_MS) continue;
-
-      this.recent.set(e.pitch, at);
-      out.push({ pitch: e.pitch, at, confidence: e.confidence });
+    for (const c of candidates) {
+      const last = this.recent.get(c.pitch);
+      if (last !== undefined && Math.abs(c.at - last) < DEDUPE_MS) continue;
+      this.recent.set(c.pitch, c.at);
+      out.push(c);
     }
 
     // Drop stale dedupe entries so the map can't grow without bound.
-    const cutoff = windowEnd - 5000;
+    const cutoff = now - 5000;
     for (const [pitch, t] of this.recent) if (t < cutoff) this.recent.delete(pitch);
 
     return out.sort((a, b) => a.at - b.at);

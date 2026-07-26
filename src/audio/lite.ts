@@ -125,6 +125,75 @@ export class LiteDetector {
   }
 
   /**
+   * Score-informed verification: "did one of these specific notes just start?"
+   *
+   * Far cheaper than transcription — a few hundred FFT bin lookups against known
+   * frequencies rather than a neural net over an 88-key space — and it is the
+   * question the app actually asks, because the score already says what comes
+   * next. Runs in ~2ms versus ~200ms for full AMT, which is the difference
+   * between the cursor moving with the note and moving well after it.
+   *
+   * Requires an onset: without it, a note still ringing from a moment ago would
+   * re-trigger on every call.
+   */
+  verify(samples: Float32Array, expected: number[]): { onset: boolean; present: number[]; ms: number } {
+    const t0 = performance.now();
+    if (!expected.length) return { onset: false, present: [], ms: 0 };
+
+    const n = this.size;
+    const re = new Float32Array(n);
+    const im = new Float32Array(n);
+    const offset = Math.max(0, samples.length - n);
+    for (let i = 0; i < n; i++) re[i] = (samples[offset + i] ?? 0) * this.window[i];
+
+    fft(re, im);
+
+    const half = n / 2;
+    const mag = new Float32Array(half);
+    let total = 0;
+    for (let i = 0; i < half; i++) {
+      mag[i] = Math.hypot(re[i], im[i]);
+      total += mag[i];
+    }
+
+    let flux = 0;
+    for (let i = 0; i < half; i++) {
+      const d = mag[i] - this.prevMag[i];
+      if (d > 0) flux += d;
+    }
+    this.prevMag = mag;
+
+    this.fluxHistory.push(flux);
+    if (this.fluxHistory.length > 43) this.fluxHistory.shift();
+    const sorted = [...this.fluxHistory].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const onset = this.fluxHistory.length > 6 && flux > median * 1.8 && flux > 0.35;
+
+    const binHz = SAMPLE_RATE / n;
+    const present: number[] = [];
+
+    if (onset && total > 1e-3) {
+      for (const midi of expected) {
+        const f0 = midiToFreq(midi);
+        let score = 0;
+        for (let h = 1; h <= N_HARMONICS; h++) {
+          const bin = Math.round((f0 * h) / binHz);
+          if (bin >= half) break;
+          let peak = 0;
+          for (let d = -1; d <= 1; d++) {
+            const b = bin + d;
+            if (b >= 0 && b < half) peak = Math.max(peak, mag[b]);
+          }
+          score += peak / h;
+        }
+        if (score > total * 0.018) present.push(midi);
+      }
+    }
+
+    return { onset, present, ms: performance.now() - t0 };
+  }
+
+  /**
    * Harmonic-sum salience with iterative subtraction. Each accepted pitch removes
    * the energy its own harmonics explain, so a triad's upper notes must show
    * evidence beyond what the root already accounts for.

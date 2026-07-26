@@ -5,12 +5,13 @@ import { recordSession } from '../progress/store';
 import type { ScoreTimeline } from '../score/model';
 import type { PieceSource } from '../score/musicxml';
 import { midiToName } from '../audio/lite';
-import { SheetMusic, type SheetLayout } from './SheetMusic';
+import { SheetMusic, CURSOR_STYLES, type CursorStyle, type SheetLayout } from './SheetMusic';
 import { useWakeLock } from './useWakeLock';
 
 const LAYOUT_KEY = 'piano-app.layout';
 const ZOOM_KEY = 'piano-app.zoom';
 const NAMES_KEY = 'piano-app.noteNames';
+const CURSOR_KEY = 'piano-app.cursor';
 /** Relative to the auto-fitted baseline, so 1 means "whatever fits this screen". */
 const ZOOM_STEPS = [0.7, 0.85, 1, 1.2, 1.45];
 
@@ -37,6 +38,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
   // Off by default: the point of the app is reading the staff, and a permanent
   // "play E4" readout teaches her to read the readout instead.
   const [showNames, setShowNames] = useState(() => localStorage.getItem(NAMES_KEY) === '1');
+  const [cursorStyle, setCursorStyle] = useState<CursorStyle>(
+    () => (localStorage.getItem(CURSOR_KEY) as CursorStyle) ?? 'spotlight',
+  );
 
   const [timeline, setTimeline] = useState<ScoreTimeline | null>(null);
   const [cursorStep, setCursorStep] = useState(0);
@@ -264,6 +268,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
           piece={piece}
           layout={layout}
           zoom={zoom}
+          cursorStyle={cursorStyle}
           cursorStep={phase === 'setup' ? 0 : cursorStep}
           onReady={(t) => {
             setTimeline(t);
@@ -337,6 +342,22 @@ export function PracticeScreen({ piece, onExit }: Props) {
             <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')}>
               Keep tempo
             </button>
+          </div>
+
+          <div className="cursor-pick">
+            {CURSOR_STYLES.map((c) => (
+              <button
+                key={c.id}
+                className={cursorStyle === c.id ? 'on' : ''}
+                title={c.blurb}
+                onClick={() => {
+                  setCursorStyle(c.id);
+                  localStorage.setItem(CURSOR_KEY, c.id);
+                }}
+              >
+                {c.label}
+              </button>
+            ))}
           </div>
 
           <div className="setup-row">

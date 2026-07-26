@@ -20,6 +20,20 @@ import { toMusicXML, type PieceSource } from '../score/musicxml';
 
 export type SheetLayout = 'paginated' | 'scroll';
 
+/**
+ * How "where am I" is expressed. A bar drawn across the staff is the default
+ * everywhere (MuseScore, OSMD) but it covers the notation she is trying to read,
+ * so the alternatives put the state on the notes themselves.
+ */
+export type CursorStyle = 'bar' | 'playhead' | 'spotlight' | 'highlight';
+
+export const CURSOR_STYLES: { id: CursorStyle; label: string; blurb: string }[] = [
+  { id: 'bar', label: 'Band', blurb: 'Translucent bar across the staff (the default everywhere)' },
+  { id: 'playhead', label: 'Playhead', blurb: 'Thin line, like a DAW — notes colour as you play them' },
+  { id: 'spotlight', label: 'Spotlight', blurb: 'No line at all; the next notes glow, played notes fade back' },
+  { id: 'highlight', label: 'Highlighter', blurb: 'Soft rounded wash behind the current beat' },
+];
+
 interface Props {
   piece: PieceSource;
   layout: SheetLayout;
@@ -29,6 +43,7 @@ interface Props {
    * orientations; this multiplier is just personal preference on top of it.
    */
   zoom: number;
+  cursorStyle: CursorStyle;
   /** Step index to place the cursor on; -1 hides it. */
   cursorStep: number;
   onReady: (timeline: ScoreTimeline) => void;
@@ -43,12 +58,119 @@ const FIT_TARGET = 0.62;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export function SheetMusic({ piece, layout, zoom, cursorStep, onReady, onError }: Props) {
+const CURRENT_COLOUR = '#1f7ae0';
+/** Played notes recede rather than disappear — the eye should be pulled forward. */
+const PLAYED_COLOUR = '#a8b2bd';
+
+/**
+ * Animated horizontal scroll, hand-rolled on rAF.
+ *
+ * Neither `scrollTo({behavior:'smooth'})` nor CSS `scroll-behavior` is usable
+ * here: both route through an animation path that silently does nothing in some
+ * engines, so the scroll never happens at all. Owning the animation also means a
+ * new target mid-flight retargets smoothly instead of restarting, which matters
+ * when notes arrive faster than the animation completes.
+ */
+const glideState = new WeakMap<HTMLElement, { raf: number; to: number }>();
+
+function glide(box: HTMLElement, to: number, duration = 260): void {
+  const existing = glideState.get(box);
+  if (existing) {
+    if (Math.abs(existing.to - to) < 1) return;
+    cancelAnimationFrame(existing.raf);
+  }
+
+  const from = box.scrollLeft;
+  const delta = to - from;
+  if (Math.abs(delta) < 1) return;
+
+  const start = performance.now();
+
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / duration);
+    // easeOutCubic: quick to respond, settles without overshoot.
+    const eased = 1 - Math.pow(1 - t, 3);
+    box.scrollLeft = from + delta * eased;
+
+    if (t < 1) {
+      glideState.set(box, { raf: requestAnimationFrame(step), to });
+    } else {
+      glideState.delete(box);
+    }
+  };
+
+  glideState.set(box, { raf: requestAnimationFrame(step), to });
+}
+
+export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onReady, onError }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const stepRef = useRef(0);
+  const currentEls = useRef<SVGGElement[]>([]);
   const [loading, setLoading] = useState(true);
+
+  /**
+   * Paint state onto the notes themselves.
+   *
+   * VexFlow writes explicit fill/stroke attributes on each path, which beat any
+   * inherited CSS, so the colour has to be set per element. Stems are drawn with
+   * fill="none" and must stay that way — filling them turns a stem into a blob —
+   * so only attributes that were already a colour get recoloured. Originals are
+   * stashed on the node so the state can be undone exactly.
+   */
+  const tint = (root: Element, colour: string | null) => {
+    root.querySelectorAll('path, rect, text, ellipse').forEach((node) => {
+      const el = node as SVGElement & { dataset: DOMStringMap };
+      for (const attr of ['fill', 'stroke'] as const) {
+        const key = `orig${attr}`;
+        if (el.dataset[key] === undefined) {
+          el.dataset[key] = el.getAttribute(attr) ?? '';
+        }
+        const original = el.dataset[key];
+        if (!original || original === 'none') continue;
+        el.setAttribute(attr, colour ?? original);
+      }
+    });
+  };
+
+  const paintNotes = useCallback(
+    (instance: OpenSheetMusicDisplay, reset: boolean) => {
+      const box = scroller.current;
+      if (!box) return;
+
+      // 'bar' is the untouched baseline: the band alone carries the position.
+      const colour = cursorStyle === 'bar' ? null : CURRENT_COLOUR;
+      const played = cursorStyle === 'bar' ? null : PLAYED_COLOUR;
+
+      if (reset) {
+        box.querySelectorAll('.note-current, .note-played').forEach((el) => {
+          el.classList.remove('note-current', 'note-played');
+          tint(el, null);
+        });
+        currentEls.current = [];
+      }
+
+      // Whatever was current has now been played.
+      for (const el of currentEls.current) {
+        el.classList.remove('note-current');
+        el.classList.add('note-played');
+        tint(el, played);
+      }
+
+      const next: SVGGElement[] = [];
+      for (const gnote of instance.cursor.GNotesUnderCursor()) {
+        const el = (gnote as unknown as { getSVGGElement?: () => SVGGElement }).getSVGGElement?.();
+        if (!el) continue;
+        el.classList.remove('note-played');
+        el.classList.add('note-current');
+        tint(el, colour);
+        next.push(el);
+      }
+      currentEls.current = next;
+    },
+    [cursorStyle],
+  );
 
   /**
    * Scale the staff to the screen rather than to a fixed number.
@@ -176,7 +298,8 @@ export function SheetMusic({ piece, layout, zoom, cursorStep, onReady, onError }
     if (!instance || loading || cursorStep < 0) return;
 
     const cursor = instance.cursor;
-    if (cursorStep < stepRef.current) {
+    const rewound = cursorStep < stepRef.current;
+    if (rewound) {
       cursor.reset();
       stepRef.current = 0;
     }
@@ -185,23 +308,20 @@ export function SheetMusic({ piece, layout, zoom, cursorStep, onReady, onError }
       stepRef.current++;
     }
     cursor.show();
+    paintNotes(instance, rewound);
 
     // Keep the cursor near the left so the bulk of the visible staff is what
     // comes next. OSMD's own followCursor centres it, which halves read-ahead.
     const box = scroller.current;
     const marker = cursor.cursorElement;
     if (layout === 'scroll' && box && marker) {
-      // Assigning scrollLeft rather than scrollTo({behavior:'smooth'}): the
-      // animated form silently does nothing in some engines, whereas CSS
-      // scroll-behavior animates this assignment where it's supported and
-      // simply jumps where it isn't. Either way the scroll actually happens.
       const target = marker.offsetLeft - box.clientWidth * LEAD_FRACTION;
-      box.scrollLeft = Math.max(0, target);
+      glide(box, Math.max(0, target));
     }
-  }, [cursorStep, loading, layout]);
+  }, [cursorStep, loading, layout, paintNotes]);
 
   return (
-    <div className={`sheet sheet-${layout}`} ref={scroller}>
+    <div className={`sheet sheet-${layout} cur-${cursorStyle}`} ref={scroller}>
       {loading && <div className="sheet-loading">Loading score…</div>}
       <div ref={host} className="sheet-host" />
     </div>

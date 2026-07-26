@@ -426,6 +426,26 @@ button {
   opacity: 0.35;
 }
 
+.cursor-pick {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.cursor-pick button {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cursor-pick button.on {
+  border-color: var(--accent);
+  background: rgba(75, 159, 255, 0.14);
+  color: var(--text);
+}
+
 .sheet {
   flex: 1;
   background: #fbfbfa;
@@ -460,6 +480,56 @@ button {
 
 .sheet-host {
   padding: 8px 4px 24px;
+}
+
+/* ---------- cursor treatments ----------
+   OSMD's own cursor is an <img> band across the staff. It's unambiguous but it
+   sits on top of the notation, so the alternatives shrink or remove it and let
+   the notes carry the state instead. */
+
+.sheet img[id^='cursorImg'] {
+  transition:
+    filter 200ms ease-out,
+    opacity 150ms;
+}
+
+.note-current,
+.note-played {
+  transition:
+    fill 180ms ease-out,
+    opacity 180ms ease-out;
+}
+
+/* A — Band: OSMD default, untouched. */
+
+/* B — Playhead: a thin DAW-style line; notes carry the rest of the meaning. */
+.cur-playhead img[id^='cursorImg'] {
+  width: 3px !important;
+  border-radius: 2px;
+  opacity: 0.9;
+}
+
+/* Colour itself is applied per-element in JS (VexFlow's fill attributes beat
+   inherited CSS, and stems must stay unfilled). CSS handles only the effects. */
+.note-played {
+  opacity: 0.8;
+}
+
+/* C — Spotlight: no line at all. The next notes glow; everything played
+   recedes, so the eye is pulled forward rather than pinned to a marker. */
+.cur-spotlight img[id^='cursorImg'] {
+  opacity: 0 !important;
+}
+
+.cur-spotlight .note-current {
+  filter: drop-shadow(0 0 5px rgba(75, 159, 255, 0.9));
+}
+
+/* D — Highlighter: a soft rounded wash rather than a hard-edged band. */
+.cur-highlight img[id^='cursorImg'] {
+  border-radius: 7px;
+  opacity: 0.5;
+  filter: saturate(0.75);
 }
 
 .sheet-loading {
