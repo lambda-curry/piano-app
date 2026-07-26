@@ -10,7 +10,9 @@ import { resolve } from 'node:path';
 // Tailscale-issued cert here, which trusted devices already accept.
 const KEY = '.certs/key.pem';
 const CRT = '.certs/cert.pem';
-const haveCert = existsSync(KEY) && existsSync(CRT);
+// PREVIEW_HTTP skips the local cert: behind a tunnel, TLS is terminated at the
+// edge and a self-signed origin would only have to be excepted again.
+const haveCert = existsSync(KEY) && existsSync(CRT) && !process.env.PREVIEW_HTTP;
 
 export default defineConfig({
   plugins: [
@@ -51,6 +53,20 @@ export default defineConfig({
     https: haveCert ? { key: readFileSync(KEY), cert: readFileSync(CRT) } : undefined,
     // Without this HMR dials localhost, which is meaningless from a phone.
     hmr: haveCert ? { protocol: 'wss', host: 'minip3.tail769eb9.ts.net', port: 5273 } : undefined,
+  },
+  // The production preview is what gets shared, and it sits behind a tunnel that
+  // terminates TLS at the edge — so it serves plain HTTP locally rather than
+  // inheriting the dev server's self-signed cert, which the tunnel would have to
+  // be told to ignore.
+  preview: {
+    port: 5274,
+    host: true,
+    https: undefined,
+    // Vite rejects requests whose Host header it doesn't recognise, which is a
+    // sensible default for a dev machine and exactly wrong for a tunnel: the
+    // hostname is assigned by Cloudflare and arrives as whatever the visitor
+    // used. This build is deliberately public, so accept any host.
+    allowedHosts: true,
   },
   build: {
     target: 'es2022',

@@ -68,10 +68,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const [countdown, setCountdown] = useState(3);
   // Dev only: capture a real session so the detector can be tuned against
   // actual playing rather than synthesised tones.
-  // On by default in dev. Two sessions were lost to the toggle simply not being
-  // pressed, and a take that has to be performed again is far more expensive
-  // than an unwanted WAV on a development machine.
-  const [recordOn, setRecordOn] = useState(import.meta.env.DEV);
+  // Off by default. Recording uploads a player's audio to whoever is running the
+  // dev server, which is fine when that is the developer and not fine the moment
+  // anyone else is trying the app — so it has to be chosen deliberately.
+  const [recordOn, setRecordOn] = useState(false);
   const [recordNote, setRecordNote] = useState<string | null>(null);
   const recorder = useRef(new SessionRecorder());
   const recordTicker = useRef<number | null>(null);
@@ -253,7 +253,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
     // ?silent=1 runs the whole practice loop without the microphone, so the app
     // can be clicked through (and verified) away from a piano.
-    const silent = new URLSearchParams(location.search).has('silent');
+    const silent = import.meta.env.DEV && new URLSearchParams(location.search).has('silent');
 
     try {
       if (!silent) {

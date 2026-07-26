@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem minip3.tail769eb9.ts.net",
-    "replay": "vite-node scripts/replay.ts"
+    "replay": "vite-node scripts/replay.ts",
+    "serve": "PREVIEW_HTTP=1 vite preview --port 5274 --host"
   },
   "keywords": [],
   "author": "",
