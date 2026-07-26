@@ -113,6 +113,26 @@ export class Matcher {
     return new Set(this.steps[this.cursor]?.pitches ?? []);
   }
 
+  /** How long the current note has been waited on. */
+  stalledMs(now: number): number {
+    return this.running ? now - this.stepEnteredAt : 0;
+  }
+
+  /**
+   * Pitches to listen for once the current note has been waited on too long.
+   *
+   * Lookahead is what let a single strike satisfy a later note and send the
+   * score racing ahead, so it stays closed during normal play. But a detection
+   * that simply never arrives would otherwise strand her mid-piece while she
+   * plays on — so after a stall, the next note opens up as an escape hatch. One
+   * step only: further than that and a stray note could skip a whole phrase.
+   */
+  recoveryPitches(): Set<number> {
+    const s = new Set(this.steps[this.cursor]?.pitches ?? []);
+    for (const p of this.steps[this.cursor + 1]?.pitches ?? []) s.add(p);
+    return s;
+  }
+
   start(now: number): void {
     this.running = true;
     this.startedAt = now;
@@ -211,27 +231,31 @@ export class Matcher {
     this.wrongThisStep = [];
   }
 
+  /**
+   * Exactly one step ahead.
+   *
+   * A wrong note during a correction, or a stray detection, must never cost more
+   * than a single note of position — looking further ahead means one bad match
+   * can skip a whole phrase, which is far more disorienting than simply not
+   * advancing.
+   */
   private isUpcoming(pitch: number): boolean {
-    // Only look a short way ahead: a note matching something eight steps away is
-    // more likely a detection error than a genuine skip.
-    for (let i = this.cursor + 1; i < Math.min(this.cursor + 3, this.steps.length); i++) {
-      if (this.steps[i].pitches.includes(pitch)) return true;
-    }
-    return false;
+    return this.steps[this.cursor + 1]?.pitches.includes(pitch) ?? false;
   }
 
   private resyncTo(pitch: number, now: number): StepResult[] {
-    const out: StepResult[] = [];
-    for (let i = this.cursor + 1; i < Math.min(this.cursor + 3, this.steps.length); i++) {
-      if (!this.steps[i].pitches.includes(pitch)) continue;
-      while (this.cursor < i) out.push(this.completeStep('missed', now));
-      this.satisfied.add(pitch);
-      const step = this.steps[this.cursor];
-      if (step) {
-        const needed = Math.max(1, Math.ceil(step.pitches.length * this.opts.chordTolerance));
-        if (this.satisfied.size >= needed) out.push(this.completeStep('correct', now));
-      }
-      return out;
+    const next = this.steps[this.cursor + 1];
+    if (!next?.pitches.includes(pitch)) return [];
+
+    // The skipped note is recorded as missed rather than silently dropped, so
+    // the progress data still reflects what actually happened.
+    const out: StepResult[] = [this.completeStep('missed', now)];
+    this.satisfied.add(pitch);
+
+    const step = this.steps[this.cursor];
+    if (step) {
+      const needed = Math.max(1, Math.ceil(step.pitches.length * this.opts.chordTolerance));
+      if (this.satisfied.size >= needed) out.push(this.completeStep('correct', now));
     }
     return out;
   }

@@ -23,6 +23,13 @@ export class Mic {
     if (this.highpass) this.highpass.frequency.value = hz;
   }
 
+  /**
+   * Receives every captured block, for dev-mode session recording. Taps the
+   * post-filter signal — exactly what the detector sees — so a replay reproduces
+   * the live run rather than an idealised version of it.
+   */
+  onCapture: ((samples: Float32Array) => void) | null = null;
+
   constructor(private readonly capacity: number) {
     this.ring = new Float32Array(capacity);
   }
@@ -123,6 +130,7 @@ export class Mic {
     }
     this.filled = Math.min(this.filled + chunk.length, this.capacity);
     this.written += chunk.length;
+    this.onCapture?.(chunk);
   }
 
   /**

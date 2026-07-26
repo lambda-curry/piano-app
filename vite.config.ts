@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { recordPlugin } from './vite-record-plugin';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -14,6 +15,7 @@ const haveCert = existsSync(KEY) && existsSync(CRT);
 export default defineConfig({
   plugins: [
     react(),
+    recordPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['model/*', 'wasm/*', 'capture-worklet.js'],

@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem minip3.tail769eb9.ts.net"
+    "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem minip3.tail769eb9.ts.net",
+    "replay": "vite-node scripts/replay.ts"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +25,7 @@
     "@vitejs/plugin-react": "^5.1.0",
     "typescript": "^7.0.2",
     "vite": "^8.1.5",
+    "vite-node": "^6.0.0",
     "vite-plugin-pwa": "^1.0.0",
     "vitest": "^4.1.10"
   },

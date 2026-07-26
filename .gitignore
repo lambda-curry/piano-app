@@ -3,3 +3,4 @@ dist
 .certs
 .DS_Store
 *.log
+recordings/

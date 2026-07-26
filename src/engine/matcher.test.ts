@@ -110,6 +110,71 @@ describe('wait mode', () => {
   });
 });
 
+describe('recovering from mistakes', () => {
+  it('a wrong note then a correction costs no position', () => {
+    const m = new Matcher(steps([[60], [62], [64], [65]]));
+    m.start(0);
+
+    play(m, 61, 100); // fumbled a semitone
+    expect(m.currentIndex).toBe(0);
+
+    play(m, 60, 300); // corrected
+    expect(m.currentIndex).toBe(1);
+    expect(m.allResults[0].outcome).toBe('wrong');
+
+    // And she carries on from exactly where she was.
+    play(m, 62, 500);
+    expect(m.currentIndex).toBe(2);
+  });
+
+  it('repeated fumbles still only advance one note', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+
+    for (const wrong of [59, 61, 63, 66]) play(m, wrong, 100);
+    expect(m.currentIndex).toBe(0);
+
+    play(m, 60, 500);
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('a missed note costs exactly one step, never more', () => {
+    // Detection dropped note 1; she plays note 2 and should land there — not be
+    // carried further into the piece by one stray match.
+    const m = new Matcher(steps([[60], [62], [64], [65], [67]]));
+    m.start(0);
+
+    play(m, 62, 200);
+    expect(m.currentIndex).toBe(2);
+    expect(m.allResults[0].outcome).toBe('missed');
+  });
+
+  it('will not skip two notes at once', () => {
+    const m = new Matcher(steps([[60], [62], [64], [65]]));
+    m.start(0);
+
+    play(m, 64, 200); // two ahead — too far to be a plausible recovery
+    expect(m.currentIndex).toBe(0);
+  });
+
+  it('reports how long the current note has been waited on', () => {
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+    expect(m.stalledMs(3000)).toBe(3000);
+
+    play(m, 60, 3000);
+    expect(m.stalledMs(3100)).toBe(100);
+  });
+
+  it('opens up the next note only as a recovery set', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+
+    expect([...m.activePitches]).toEqual([60]);
+    expect([...m.recoveryPitches()].sort((a, b) => a - b)).toEqual([60, 62]);
+  });
+});
+
 describe('tempo mode', () => {
   it('marks a step missed once its window passes', () => {
     const m = new Matcher(steps([[60], [62]]), { mode: 'tempo', tempo: 60, timingWindowMs: 200 });

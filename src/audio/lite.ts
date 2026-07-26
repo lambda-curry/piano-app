@@ -22,6 +22,13 @@ const PITCH_HISTORY = 8;
 /** How far a pitch's energy must rise above its own recent floor to count. */
 const PITCH_RISE = 2.4;
 
+/**
+ * How much stronger a nearby pitch must be before it's treated as the real
+ * source of the energy. Above 1 so a genuine note isn't rejected by its own
+ * leakage into a neighbour.
+ */
+const NEIGHBOUR_MARGIN = 1.3;
+
 export const midiToFreq = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export const midiToName = (m: number) => {
@@ -81,6 +88,23 @@ export class LiteDetector {
   private armed = true;
   /** Recent harmonic salience per pitch, for per-pitch onset detection. */
   private pitchHistory = new Map<number, number[]>();
+  private lastSalience = new Map<number, number>();
+
+  /**
+   * Tell the detector a note has been accepted as played.
+   *
+   * The analysis window is ~186ms, so a pitch's salience keeps climbing for that
+   * long after the strike while the window fills — and the history used as its
+   * floor spans exactly that ramp, leaving the floor at pre-attack level. A
+   * repeated note would then re-fire off the first strike still rising. Raising
+   * the floor to the level just observed states what is already known — this note
+   * is sounding now — and it decays naturally as later, quieter frames arrive.
+   */
+  markAccepted(pitch: number): void {
+    const level = this.lastSalience.get(pitch);
+    if (level === undefined) return;
+    this.pitchHistory.set(pitch, new Array(PITCH_HISTORY).fill(level));
+  }
 
   constructor(size = 8192) {
     this.size = size;
@@ -228,6 +252,7 @@ export class LiteDetector {
 
     for (const midi of expected) {
       const score = salience(midi);
+      this.lastSalience.set(midi, score);
 
       const history = this.pitchHistory.get(midi) ?? [];
       // The recent minimum is the pre-attack level: it ignores the note's own
@@ -246,12 +271,20 @@ export class LiteDetector {
       if (score <= total * 0.018) continue;
       if (score < floor * PITCH_RISE) continue;
 
-      // A note an octave (or two) below deposits real energy on this pitch —
-      // C4 sits exactly on C2's fourth harmonic — so a struck C2 would
-      // otherwise register as the C4 the score is waiting for. If a lower
-      // octave explains the energy better, this pitch isn't really sounding.
-      const shadowed = [12, 24].some((down) => midi - down >= 21 && salience(midi - down) > score * 1.25);
-      if (shadowed) continue;
+      // Reject when a nearby pitch explains the energy better.
+      //
+      // Two ways a note that wasn't played can look like it was:
+      //   - an octave below, because C4 sits exactly on C2's fourth harmonic;
+      //   - an immediate neighbour, because a loud note leaks across bins into
+      //     its semitone neighbours, so a struck E4 can satisfy an expected F4.
+      // Both show the same signature: some other pitch is clearly stronger. A
+      // genuinely struck note is the strongest thing in its own neighbourhood.
+      const explained = [-24, -12, -2, -1, 1, 2].some((offset) => {
+        const other = midi + offset;
+        if (other < 21 || other > 108) return false;
+        return salience(other) > score * NEIGHBOUR_MARGIN;
+      });
+      if (explained) continue;
 
       present.push(midi);
     }

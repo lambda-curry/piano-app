@@ -18,39 +18,11 @@
 //    up by the player's own attacks until nothing clears it. Detection is
 //    therefore per-pitch, measured against that pitch's own recent floor.
 
-import { AUDIO_N_SAMPLES } from '../audio/constants';
+import { AUDIO_N_SAMPLES, AUDIO_SAMPLE_RATE } from '../audio/constants';
 import { NoiseGate } from '../audio/gate';
 import { LiteDetector } from '../audio/lite';
 import { Mic } from '../audio/mic';
 import type { PlayedNote } from './matcher';
-
-/**
- * Two strikes of the same pitch closer than this are the same strike.
- *
- * Kept short because the Schmitt trigger now handles multi-firing within one
- * attack, which is what this used to guard. Repeated notes are common — Ode to
- * Joy opens with two E4s — and at 220ms this was close to swallowing the second
- * one at any brisk tempo.
- */
-const DEDUPE_MS = 140;
-
-/**
- * Quiet period after any accepted note.
- *
- * A struck note rings for seconds, so without this the decaying tail of one
- * strike can satisfy the *next* expected note the moment the cursor moves — the
- * score running ahead on its own. 80ms still allows sixteenths well past any
- * tempo a learner will play.
- */
-const REFRACTORY_MS = 80;
-
-export interface ListenerCallbacks {
-  onNotes: (notes: PlayedNote[]) => void;
-  /** A note was struck, but none of the expected ones. */
-  onWrongNote?: () => void;
-  onLevel?: (rms: number, gateOpen: boolean) => void;
-  onError?: (err: unknown) => void;
-}
 
 /** Poll cadence. Fast enough that the limiting factor is the audio, not us. */
 const FAST_INTERVAL_MS = 16;
@@ -63,11 +35,51 @@ const FAST_INTERVAL_MS = 16;
  * notes land less than two bins apart and bleed into each other. E4 and F4 were
  * indistinguishable, which broke stepwise melodies. 4096 halves that to 5.4 Hz.
  *
- * The longer window costs little latency here because detection triggers on a
- * pitch's energy *rising* above its own floor, which happens as soon as the
- * attack enters the window rather than once it fills.
+ * The longer window costs little latency because detection triggers on a pitch's
+ * energy *rising* above its own floor, which happens as soon as the attack
+ * enters the window rather than once it fills.
  */
 const FAST_WINDOW = 4096;
+
+const WINDOW_MS = (FAST_WINDOW / AUDIO_SAMPLE_RATE) * 1000;
+
+/**
+ * Two strikes of the same pitch closer than this are the same strike.
+ *
+ * Deliberately longer than the analysis window. A pitch's salience keeps
+ * climbing for a full window after the strike, while the window fills — so
+ * within that period the *same* note still looks like it is rising, and a
+ * repeated note in the score would be satisfied by the first strike's ramp. Only
+ * once the window has filled does a further rise mean a genuinely new strike.
+ */
+const DEDUPE_MS = Math.round(WINDOW_MS) + 60;
+
+/**
+ * Quiet period after any accepted note.
+ *
+ * A struck note rings for seconds, so without this the decaying tail of one
+ * strike can satisfy the *next* expected note the moment the cursor moves — the
+ * score running ahead on its own. 80ms still allows sixteenths well past any
+ * tempo a learner will play.
+ */
+const REFRACTORY_MS = 80;
+
+/**
+ * How long an unmatched onset waits before being called a wrong note.
+ *
+ * The whole-signal onset can cross its threshold a frame or two before the
+ * expected pitch's own energy does, so judging immediately would mark correct
+ * notes wrong just as they were about to be recognised.
+ */
+const WRONG_GRACE_MS = 160;
+
+export interface ListenerCallbacks {
+  onNotes: (notes: PlayedNote[]) => void;
+  /** A note was struck, but none of the expected ones. */
+  onWrongNote?: () => void;
+  onLevel?: (rms: number, gateOpen: boolean) => void;
+  onError?: (err: unknown) => void;
+}
 
 /** Analyse only once this many new samples have landed (~23ms of audio). */
 const MIN_NEW_SAMPLES = 512;
@@ -85,6 +97,7 @@ export class Listener {
   private lastAnalysed = 0;
   private lastWrongAt = 0;
   private lastAcceptedAt = 0;
+  private pendingWrongAt = 0;
 
   /** Pitches currently worth accepting; empty means accept anything. */
   private targets = new Set<number>();
@@ -101,6 +114,11 @@ export class Listener {
 
   setTargets(pitches: Iterable<number>): void {
     this.targets = new Set(pitches);
+  }
+
+  /** Dev-mode session recording: receives the same audio the detector sees. */
+  set onCapture(fn: ((samples: Float32Array) => void) | null) {
+    this.mic.onCapture = fn;
   }
 
   calibrate(seconds = 3): void {
@@ -145,24 +163,44 @@ export class Listener {
     this.cb.onLevel?.(level, open);
 
     const fresh = this.mic.samplesWritten - this.lastAnalysed;
-    const settled = performance.now() - this.lastAcceptedAt > REFRACTORY_MS;
 
-    if (open && this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES && settled) {
+    if (open && this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
       this.lastAnalysed = this.mic.samplesWritten;
       const now = performance.now();
       const { onset, present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);
 
-      const notes = this.dedupe(
-        present.map((pitch) => ({ pitch, at: now, confidence: 0.8 })),
-        now,
-      );
+      // Analysis runs every frame even while suppressed, because each pitch's
+      // floor is built from its recent history — skipping frames leaves stale
+      // pre-attack values in that history, and a note already ringing then looks
+      // like a fresh strike. Suppression applies to accepting the result only.
+      const settled = now - this.lastAcceptedAt > REFRACTORY_MS;
+
+      const notes = settled
+        ? this.dedupe(
+            present.map((pitch) => ({ pitch, at: now, confidence: 0.8 })),
+            now,
+          )
+        : [];
 
       if (notes.length) {
         this.lastAcceptedAt = now;
+        // Raise each accepted pitch's floor so its own sustain can't be read as
+        // a second strike.
+        for (const n of notes) this.lite.markAccepted(n.pitch);
         this.cb.onNotes(notes);
-        this.lastWrongAt = 0;
+        // A pitch matched, so any onset still awaiting judgement was this note.
+        this.pendingWrongAt = 0;
       } else if (onset && now - this.lastWrongAt > DEDUPE_MS) {
-        // Something was struck and it wasn't what the score asked for.
+        // Don't call it wrong yet. The global onset can cross its threshold a
+        // frame before the pitch's own energy does, so firing immediately would
+        // flash "wrong" on notes that are about to be recognised as correct.
+        this.pendingWrongAt = now;
+      }
+
+      // An onset that no expected pitch claimed within the grace window really
+      // was something else.
+      if (this.pendingWrongAt && now - this.pendingWrongAt > WRONG_GRACE_MS) {
+        this.pendingWrongAt = 0;
         this.lastWrongAt = now;
         this.cb.onWrongNote?.();
       }

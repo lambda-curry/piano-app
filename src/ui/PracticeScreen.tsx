@@ -7,6 +7,7 @@ import type { PieceSource } from '../score/musicxml';
 import { midiToName } from '../audio/lite';
 import { SheetMusic, CURSOR_STYLES, type CursorStyle, type SheetLayout } from './SheetMusic';
 import { useWakeLock } from './useWakeLock';
+import { SessionRecorder } from '../audio/recorder';
 
 const LAYOUT_KEY = 'piano-app.layout';
 const ZOOM_KEY = 'piano-app.zoom';
@@ -18,6 +19,15 @@ const ZOOM_STEPS = [0.7, 0.85, 1, 1.2, 1.45];
 
 /** How long revealed controls stay up before getting out of the way again. */
 const CHROME_TIMEOUT_MS = 4000;
+
+/**
+ * How long to wait on one note before assuming its detection was missed.
+ *
+ * Long enough that ordinary hesitation — a learner finding the key — doesn't
+ * trigger it, short enough that a genuinely dropped note doesn't leave her
+ * playing on while the cursor sits still.
+ */
+const STALL_RECOVERY_MS = 2500;
 
 interface Props {
   piece: PieceSource;
@@ -56,6 +66,11 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const [results, setResults] = useState<StepResult[]>([]);
   const [chromeUp, setChromeUp] = useState(false);
   const [countdown, setCountdown] = useState(3);
+  // Dev only: capture a real session so the detector can be tuned against
+  // actual playing rather than synthesised tones.
+  const [recordOn, setRecordOn] = useState(false);
+  const [recordNote, setRecordNote] = useState<string | null>(null);
+  const recorder = useRef(new SessionRecorder());
 
   const listener = useRef<Listener | null>(null);
   const matcher = useRef<Matcher | null>(null);
@@ -104,9 +119,28 @@ export function PracticeScreen({ piece, onExit }: Props) {
       setChromeUp(false);
       setResults(final);
       if (final.length) recordSession(piece.id, final);
+
+      if (recorder.current.recording && timeline) {
+        recorder.current.stop();
+        const meta = recorder.current.meta({
+          pieceId: piece.id,
+          hand,
+          mode,
+          sampleRate: listener.current?.sampleRate || 22050,
+          startedAt: new Date().toISOString(),
+          steps: forHand(timeline, hand).steps.map((s) => ({
+            index: s.index,
+            pitches: s.pitches,
+            beat: s.beat,
+          })),
+        });
+        setRecordNote('Saving recording…');
+        void recorder.current.upload(meta).then(setRecordNote);
+      }
+
       void stop();
     },
-    [piece.id, stop],
+    [piece.id, stop, timeline, hand, mode],
   );
 
   /** Pulse the cursor itself rather than the whole screen: feedback belongs
@@ -129,9 +163,12 @@ export function PracticeScreen({ piece, onExit }: Props) {
       const m = matcher.current;
       if (!m) return;
 
+      for (const n of notes) recorder.current.addEvent('detected', n.pitch);
+
       const done = m.observe(notes, performance.now());
       if (done.length) {
         syncCursor(m);
+        recorder.current.addEvent('advanced', undefined, m.current?.index);
         pulse(!done.some((d) => d.outcome !== 'correct'));
       }
       if (m.finished) finish(m.allResults);
@@ -161,9 +198,13 @@ export function PracticeScreen({ piece, onExit }: Props) {
     tickTimer.current = window.setInterval(() => {
       const cur = matcher.current;
       if (!cur) return;
-      // Keep the detection filter tracking the cursor, and let tempo mode
-      // retire notes whose moment has passed.
-      listener.current?.setTargets(cur.activePitches);
+
+      // Normally listen only for the current note. If it has been waited on far
+      // longer than any hesitation would explain, the detection probably never
+      // arrived — so open up the next note as an escape hatch rather than
+      // stranding her while she plays on.
+      const stalled = cur.stalledMs(performance.now()) > STALL_RECOVERY_MS;
+      listener.current?.setTargets(stalled ? cur.recoveryPitches() : cur.activePitches);
       const missed = cur.tick(performance.now());
       if (missed.length) {
         syncCursor(cur);
@@ -190,6 +231,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
           onNotes: handleNotes,
           onWrongNote: () => {
             matcher.current?.markWrong();
+            recorder.current.addEvent('wrong');
             pulse(false);
           },
           onLevel: (rms, open) => {
@@ -200,6 +242,12 @@ export function PracticeScreen({ piece, onExit }: Props) {
         });
         await l.start();
         listener.current = l;
+
+        if (recordOn) {
+          recorder.current.start();
+          setRecordNote(null);
+          l.onCapture = (samples) => recorder.current.addAudio(samples);
+        }
 
         // Learn the room before listening for notes — this is what kept the
         // robot vacuum out of the results.
@@ -404,6 +452,16 @@ export function PracticeScreen({ piece, onExit }: Props) {
               </button>
             </div>
           </div>
+
+          {import.meta.env.DEV && (
+            <button
+              className={recordOn ? 'ghost small rec-on' : 'ghost small'}
+              onClick={() => setRecordOn((v) => !v)}
+            >
+              {recordOn ? '● Recording this run' : 'Record this run (dev)'}
+            </button>
+          )}
+          {recordNote && <p className="hint">{recordNote}</p>}
 
           <button className="primary" onClick={begin} disabled={!timeline}>
             {timeline ? 'Start' : 'Loading…'}

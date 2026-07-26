@@ -773,3 +773,8 @@ button {
 .rail-head {
   display: none;
 }
+
+.rec-on {
+  border-color: var(--bad) !important;
+  color: var(--bad) !important;
+}
