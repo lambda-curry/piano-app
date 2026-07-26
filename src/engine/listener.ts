@@ -189,7 +189,8 @@ export class Listener {
     // between. Steady noise is already rejected by construction, because
     // detection requires a *rise* in a specific pitch and a fan or a vacuum
     // never rises.
-    if (this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
+    // Only the analysis window need be filled — 186ms, not the ring's 2 seconds.
+    if (this.mic.hasSamples(FAST_WINDOW) && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
       this.lastAnalysed = this.mic.samplesWritten;
       const now = performance.now();
       const { onset, present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);

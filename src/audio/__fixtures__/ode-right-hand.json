@@ -1,0 +1,762 @@
+{
+  "pieceId": "ode-to-joy",
+  "hand": "right",
+  "mode": "wait",
+  "sampleRate": 22050,
+  "startedAt": "2026-07-26T05:18:19.252Z",
+  "steps": [
+    {
+      "index": 0,
+      "pitches": [
+        64
+      ],
+      "beat": 0
+    },
+    {
+      "index": 1,
+      "pitches": [
+        64
+      ],
+      "beat": 1
+    },
+    {
+      "index": 2,
+      "pitches": [
+        65
+      ],
+      "beat": 2
+    },
+    {
+      "index": 3,
+      "pitches": [
+        67
+      ],
+      "beat": 3
+    },
+    {
+      "index": 4,
+      "pitches": [
+        67
+      ],
+      "beat": 4
+    },
+    {
+      "index": 5,
+      "pitches": [
+        65
+      ],
+      "beat": 5
+    },
+    {
+      "index": 6,
+      "pitches": [
+        64
+      ],
+      "beat": 6
+    },
+    {
+      "index": 7,
+      "pitches": [
+        62
+      ],
+      "beat": 7
+    },
+    {
+      "index": 8,
+      "pitches": [
+        60
+      ],
+      "beat": 8
+    },
+    {
+      "index": 9,
+      "pitches": [
+        60
+      ],
+      "beat": 9
+    },
+    {
+      "index": 10,
+      "pitches": [
+        62
+      ],
+      "beat": 10
+    },
+    {
+      "index": 11,
+      "pitches": [
+        64
+      ],
+      "beat": 11
+    },
+    {
+      "index": 12,
+      "pitches": [
+        64
+      ],
+      "beat": 12
+    },
+    {
+      "index": 13,
+      "pitches": [
+        62
+      ],
+      "beat": 13.5
+    },
+    {
+      "index": 14,
+      "pitches": [
+        62
+      ],
+      "beat": 14
+    },
+    {
+      "index": 15,
+      "pitches": [
+        64
+      ],
+      "beat": 16
+    },
+    {
+      "index": 16,
+      "pitches": [
+        64
+      ],
+      "beat": 17
+    },
+    {
+      "index": 17,
+      "pitches": [
+        65
+      ],
+      "beat": 18
+    },
+    {
+      "index": 18,
+      "pitches": [
+        67
+      ],
+      "beat": 19
+    },
+    {
+      "index": 19,
+      "pitches": [
+        67
+      ],
+      "beat": 20
+    },
+    {
+      "index": 20,
+      "pitches": [
+        65
+      ],
+      "beat": 21
+    },
+    {
+      "index": 21,
+      "pitches": [
+        64
+      ],
+      "beat": 22
+    },
+    {
+      "index": 22,
+      "pitches": [
+        62
+      ],
+      "beat": 23
+    },
+    {
+      "index": 23,
+      "pitches": [
+        60
+      ],
+      "beat": 24
+    },
+    {
+      "index": 24,
+      "pitches": [
+        60
+      ],
+      "beat": 25
+    },
+    {
+      "index": 25,
+      "pitches": [
+        62
+      ],
+      "beat": 26
+    },
+    {
+      "index": 26,
+      "pitches": [
+        64
+      ],
+      "beat": 27
+    },
+    {
+      "index": 27,
+      "pitches": [
+        62
+      ],
+      "beat": 28
+    },
+    {
+      "index": 28,
+      "pitches": [
+        60
+      ],
+      "beat": 29.5
+    },
+    {
+      "index": 29,
+      "pitches": [
+        60
+      ],
+      "beat": 30
+    }
+  ],
+  "sessionId": "ms1ckd2t-ygn",
+  "events": [
+    {
+      "atMs": 166,
+      "kind": "level",
+      "value": 0.00019
+    },
+    {
+      "atMs": 327,
+      "kind": "level",
+      "value": 0.0007
+    },
+    {
+      "atMs": 487,
+      "kind": "level",
+      "value": 0.00066
+    },
+    {
+      "atMs": 652,
+      "kind": "level",
+      "value": 0.00063
+    },
+    {
+      "atMs": 811,
+      "kind": "level",
+      "value": 0.00034
+    },
+    {
+      "atMs": 972,
+      "kind": "level",
+      "value": 0.00028
+    },
+    {
+      "atMs": 1131,
+      "kind": "level",
+      "value": 0.00041
+    },
+    {
+      "atMs": 1291,
+      "kind": "level",
+      "value": 0.00029
+    },
+    {
+      "atMs": 1451,
+      "kind": "level",
+      "value": 0.00039
+    },
+    {
+      "atMs": 1511,
+      "kind": "level",
+      "value": 0.00311
+    },
+    {
+      "atMs": 1511,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 1671,
+      "kind": "level",
+      "value": 0.00672
+    },
+    {
+      "atMs": 1831,
+      "kind": "level",
+      "value": 0.00429
+    },
+    {
+      "atMs": 1950,
+      "kind": "level",
+      "value": 0.00167
+    },
+    {
+      "atMs": 1950,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 2115,
+      "kind": "level",
+      "value": 0.00294
+    },
+    {
+      "atMs": 2115,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 2116,
+      "kind": "detected",
+      "pitch": 64
+    },
+    {
+      "atMs": 2117,
+      "kind": "advanced",
+      "step": 1
+    },
+    {
+      "atMs": 2274,
+      "kind": "level",
+      "value": 0.00575
+    },
+    {
+      "atMs": 2376,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 2435,
+      "kind": "level",
+      "value": 0.00384
+    },
+    {
+      "atMs": 2595,
+      "kind": "level",
+      "value": 0.00183
+    },
+    {
+      "atMs": 2595,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 2715,
+      "kind": "level",
+      "value": 0.00261
+    },
+    {
+      "atMs": 2715,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 2875,
+      "kind": "level",
+      "value": 0.00398
+    },
+    {
+      "atMs": 2876,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 3035,
+      "kind": "level",
+      "value": 0.00232
+    },
+    {
+      "atMs": 3115,
+      "kind": "level",
+      "value": 0.00191
+    },
+    {
+      "atMs": 3115,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 3275,
+      "kind": "level",
+      "value": 0.00076
+    },
+    {
+      "atMs": 3415,
+      "kind": "level",
+      "value": 0.00315
+    },
+    {
+      "atMs": 3415,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 3536,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 3574,
+      "kind": "level",
+      "value": 0.00544
+    },
+    {
+      "atMs": 3743,
+      "kind": "level",
+      "value": 0.00311
+    },
+    {
+      "atMs": 3907,
+      "kind": "level",
+      "value": 0.00179
+    },
+    {
+      "atMs": 3907,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 4047,
+      "kind": "level",
+      "value": 0.00362
+    },
+    {
+      "atMs": 4047,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 4207,
+      "kind": "level",
+      "value": 0.00658
+    },
+    {
+      "atMs": 4248,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 4367,
+      "kind": "level",
+      "value": 0.00331
+    },
+    {
+      "atMs": 4507,
+      "kind": "level",
+      "value": 0.00184
+    },
+    {
+      "atMs": 4507,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 4667,
+      "kind": "level",
+      "value": 0.00212
+    },
+    {
+      "atMs": 4667,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 4826,
+      "kind": "level",
+      "value": 0.00285
+    },
+    {
+      "atMs": 4827,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 4927,
+      "kind": "level",
+      "value": 0.00192
+    },
+    {
+      "atMs": 4927,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 5087,
+      "kind": "level",
+      "value": 0.00159
+    },
+    {
+      "atMs": 5247,
+      "kind": "level",
+      "value": 0.00057
+    },
+    {
+      "atMs": 5267,
+      "kind": "level",
+      "value": 0.00495
+    },
+    {
+      "atMs": 5267,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 5288,
+      "kind": "detected",
+      "pitch": 64
+    },
+    {
+      "atMs": 5288,
+      "kind": "advanced",
+      "step": 2
+    },
+    {
+      "atMs": 5427,
+      "kind": "level",
+      "value": 0.00894
+    },
+    {
+      "atMs": 5587,
+      "kind": "level",
+      "value": 0.00545
+    },
+    {
+      "atMs": 5747,
+      "kind": "level",
+      "value": 0.00306
+    },
+    {
+      "atMs": 5807,
+      "kind": "level",
+      "value": 0.00169
+    },
+    {
+      "atMs": 5807,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 5967,
+      "kind": "level",
+      "value": 0.00051
+    },
+    {
+      "atMs": 6127,
+      "kind": "level",
+      "value": 0.00032
+    },
+    {
+      "atMs": 6286,
+      "kind": "level",
+      "value": 0.00033
+    },
+    {
+      "atMs": 6407,
+      "kind": "level",
+      "value": 0.00232
+    },
+    {
+      "atMs": 6407,
+      "kind": "gate",
+      "value": 1
+    },
+    {
+      "atMs": 6567,
+      "kind": "level",
+      "value": 0.00838
+    },
+    {
+      "atMs": 6587,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 6727,
+      "kind": "level",
+      "value": 0.00547
+    },
+    {
+      "atMs": 6887,
+      "kind": "level",
+      "value": 0.00374
+    },
+    {
+      "atMs": 7047,
+      "kind": "level",
+      "value": 0.00236
+    },
+    {
+      "atMs": 7109,
+      "kind": "level",
+      "value": 0.00195
+    },
+    {
+      "atMs": 7109,
+      "kind": "gate",
+      "value": 0
+    },
+    {
+      "atMs": 7187,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 7267,
+      "kind": "level",
+      "value": 0.00115
+    },
+    {
+      "atMs": 7427,
+      "kind": "level",
+      "value": 0.00035
+    },
+    {
+      "atMs": 7586,
+      "kind": "level",
+      "value": 0.00035
+    },
+    {
+      "atMs": 7747,
+      "kind": "level",
+      "value": 0.00031
+    },
+    {
+      "atMs": 7906,
+      "kind": "level",
+      "value": 0.0004
+    },
+    {
+      "atMs": 8027,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 8067,
+      "kind": "level",
+      "value": 0.00029
+    },
+    {
+      "atMs": 8227,
+      "kind": "level",
+      "value": 0.00032
+    },
+    {
+      "atMs": 8386,
+      "kind": "level",
+      "value": 0.00033
+    },
+    {
+      "atMs": 8547,
+      "kind": "level",
+      "value": 0.00031
+    },
+    {
+      "atMs": 8706,
+      "kind": "level",
+      "value": 0.00031
+    },
+    {
+      "atMs": 8867,
+      "kind": "level",
+      "value": 0.00028
+    },
+    {
+      "atMs": 9027,
+      "kind": "level",
+      "value": 0.00028
+    },
+    {
+      "atMs": 9186,
+      "kind": "level",
+      "value": 0.00031
+    },
+    {
+      "atMs": 9347,
+      "kind": "level",
+      "value": 0.0003
+    },
+    {
+      "atMs": 9487,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 9507,
+      "kind": "level",
+      "value": 0.00031
+    },
+    {
+      "atMs": 9666,
+      "kind": "level",
+      "value": 0.00038
+    },
+    {
+      "atMs": 9827,
+      "kind": "level",
+      "value": 0.0005
+    },
+    {
+      "atMs": 9986,
+      "kind": "level",
+      "value": 0.00041
+    },
+    {
+      "atMs": 10147,
+      "kind": "level",
+      "value": 0.00033
+    },
+    {
+      "atMs": 10307,
+      "kind": "level",
+      "value": 0.00036
+    },
+    {
+      "atMs": 10467,
+      "kind": "level",
+      "value": 0.00058
+    },
+    {
+      "atMs": 10528,
+      "kind": "wrong"
+    },
+    {
+      "atMs": 10627,
+      "kind": "level",
+      "value": 0.00036
+    },
+    {
+      "atMs": 10786,
+      "kind": "level",
+      "value": 0.00033
+    },
+    {
+      "atMs": 10947,
+      "kind": "level",
+      "value": 0.00036
+    },
+    {
+      "atMs": 11107,
+      "kind": "level",
+      "value": 0.00028
+    },
+    {
+      "atMs": 11267,
+      "kind": "level",
+      "value": 0.00037
+    },
+    {
+      "atMs": 11426,
+      "kind": "level",
+      "value": 0.00035
+    },
+    {
+      "atMs": 11586,
+      "kind": "level",
+      "value": 0.00032
+    },
+    {
+      "atMs": 11747,
+      "kind": "level",
+      "value": 0.00035
+    },
+    {
+      "atMs": 11907,
+      "kind": "level",
+      "value": 0.0003
+    },
+    {
+      "atMs": 12067,
+      "kind": "level",
+      "value": 0.00043
+    }
+  ]
+}

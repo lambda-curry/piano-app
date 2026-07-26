@@ -47,6 +47,19 @@ export class Mic {
     return this.filled >= this.capacity;
   }
 
+  /**
+   * Whether at least `n` samples have been captured.
+   *
+   * Callers should ask for what they actually read, not for the whole ring. The
+   * buffer is sized for Basic Pitch's two-second window, and waiting for it to
+   * fill left the app deaf for the first ~2 seconds of every session — long
+   * enough to swallow the opening note, after which the player is a note ahead
+   * of the cursor and everything they play reads as wrong.
+   */
+  hasSamples(n: number): boolean {
+    return this.filled >= n;
+  }
+
   async start(): Promise<void> {
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
