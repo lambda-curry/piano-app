@@ -71,6 +71,8 @@ export class LiteDetector {
   private readonly window: Float32Array;
   private prevMag: Float32Array;
   private fluxHistory: number[] = [];
+  /** Schmitt-trigger latch: false while a strike is still sounding. */
+  private armed = true;
 
   constructor(size = 8192) {
     this.size = size;
@@ -167,7 +169,27 @@ export class LiteDetector {
     if (this.fluxHistory.length > 43) this.fluxHistory.shift();
     const sorted = [...this.fluxHistory].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
-    const onset = this.fluxHistory.length > 6 && flux > median * 1.8 && flux > 0.35;
+
+    // Schmitt trigger. A single strike keeps flux elevated across several
+    // consecutive frames, so a bare threshold test reports one note many times —
+    // which reads as the score racing ahead. Fire once on the rising edge, then
+    // stay latched until flux falls well back down.
+    const high = Math.max(0.35, median * 1.8);
+    // Re-arm relative to the noise floor, not to `high`. Flux sits at roughly
+    // the median between strikes, so a fraction of `high` can land *below*
+    // resting level and the trigger then latches forever — one note detected and
+    // never another.
+    const low = Math.max(median * 1.15, high * 0.3);
+    let onset = false;
+
+    if (this.fluxHistory.length > 6) {
+      if (this.armed && flux > high) {
+        onset = true;
+        this.armed = false;
+      } else if (!this.armed && flux < low) {
+        this.armed = true;
+      }
+    }
 
     const binHz = SAMPLE_RATE / n;
     const present: number[] = [];

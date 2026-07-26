@@ -21,8 +21,25 @@ import { LiteDetector } from '../audio/lite';
 import { Mic } from '../audio/mic';
 import type { PlayedNote } from './matcher';
 
-/** Two strikes of the same pitch closer than this are the same strike. */
-const DEDUPE_MS = 220;
+/**
+ * Two strikes of the same pitch closer than this are the same strike.
+ *
+ * Kept short because the Schmitt trigger now handles multi-firing within one
+ * attack, which is what this used to guard. Repeated notes are common — Ode to
+ * Joy opens with two E4s — and at 220ms this was close to swallowing the second
+ * one at any brisk tempo.
+ */
+const DEDUPE_MS = 140;
+
+/**
+ * Quiet period after any accepted note.
+ *
+ * A struck note rings for seconds, so without this the decaying tail of one
+ * strike can satisfy the *next* expected note the moment the cursor moves — the
+ * score running ahead on its own. 80ms still allows sixteenths well past any
+ * tempo a learner will play.
+ */
+const REFRACTORY_MS = 80;
 
 export interface ListenerCallbacks {
   onNotes: (notes: PlayedNote[]) => void;
@@ -59,6 +76,7 @@ export class Listener {
   private recent = new Map<number, number>();
   private lastAnalysed = 0;
   private lastWrongAt = 0;
+  private lastAcceptedAt = 0;
 
   /** Pitches currently worth accepting; empty means accept anything. */
   private targets = new Set<number>();
@@ -119,7 +137,9 @@ export class Listener {
     this.cb.onLevel?.(level, open);
 
     const fresh = this.mic.samplesWritten - this.lastAnalysed;
-    if (open && this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
+    const settled = performance.now() - this.lastAcceptedAt > REFRACTORY_MS;
+
+    if (open && this.mic.hasFullBuffer && this.targets.size && fresh >= MIN_NEW_SAMPLES && settled) {
       this.lastAnalysed = this.mic.samplesWritten;
       const now = performance.now();
       const { onset, present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);
@@ -130,6 +150,7 @@ export class Listener {
       );
 
       if (notes.length) {
+        this.lastAcceptedAt = now;
         this.cb.onNotes(notes);
         this.lastWrongAt = 0;
       } else if (onset && now - this.lastWrongAt > DEDUPE_MS) {

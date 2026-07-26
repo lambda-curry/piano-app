@@ -101,13 +101,16 @@ export class Matcher {
     return this.results;
   }
 
-  /** Pitches worth listening for right now — the score-informed detection filter. */
+  /**
+   * Pitches worth listening for right now — the score-informed detection filter.
+   *
+   * Strictly the current step. Including upcoming steps meant a single strike
+   * could satisfy a *later* note, which resync then treated as "she's ahead" and
+   * skipped forward — the score running away several notes at a time. Waiting
+   * for exactly the expected note is also what wait mode promises.
+   */
   get activePitches(): Set<number> {
-    const s = new Set<number>();
-    for (let i = this.cursor; i < Math.min(this.cursor + 3, this.steps.length); i++) {
-      for (const p of this.steps[i].pitches) s.add(p);
-    }
-    return s;
+    return new Set(this.steps[this.cursor]?.pitches ?? []);
   }
 
   start(now: number): void {

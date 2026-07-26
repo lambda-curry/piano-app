@@ -98,14 +98,15 @@ describe('wait mode', () => {
     expect(m.finished).toBe(true);
   });
 
-  it('exposes a narrow set of pitches to listen for', () => {
+  it('listens for the current note only', () => {
+    // Upcoming notes must stay out of the filter: a single strike that matched a
+    // later note would look like she had run ahead, and the score would skip.
     const m = new Matcher(steps([[60], [62], [64], [90]]));
     m.start(0);
-    const active = m.activePitches;
-    expect(active.has(60)).toBe(true);
-    expect(active.has(64)).toBe(true);
-    // Far-future notes stay out of the filter, so noise there is ignorable.
-    expect(active.has(90)).toBe(false);
+
+    expect([...m.activePitches]).toEqual([60]);
+    play(m, 60, 100);
+    expect([...m.activePitches]).toEqual([62]);
   });
 });
 

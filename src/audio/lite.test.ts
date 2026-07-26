@@ -59,6 +59,34 @@ describe('fast score-informed verification', () => {
     expect(hits[0].present).toContain(67);
   });
 
+  it('reports one strike once, not once per frame', () => {
+    // The regression this guards: a single note kept flux above threshold for
+    // several consecutive frames, so it was reported repeatedly and the score
+    // raced ahead as though many notes had been played.
+    const d = new LiteDetector(WINDOW);
+    const buf = signal(60, SAMPLE_RATE * 2, SAMPLE_RATE);
+
+    let onsets = 0;
+    for (let start = 0; start + WINDOW <= buf.length; start += HOP) {
+      if (d.verify(buf.subarray(start, start + WINDOW), [60]).onset) onsets++;
+    }
+    expect(onsets).toBe(1);
+  });
+
+  it('separates two genuine strikes of the same note', () => {
+    const d = new LiteDetector(WINDOW);
+    const buf = signal(60, SAMPLE_RATE * 3, SAMPLE_RATE);
+    // Second strike a second later, on top of the first still ringing.
+    const second = signal(60, SAMPLE_RATE * 3, SAMPLE_RATE * 2);
+    for (let i = 0; i < buf.length; i++) buf[i] += second[i];
+
+    let onsets = 0;
+    for (let start = 0; start + WINDOW <= buf.length; start += HOP) {
+      if (d.verify(buf.subarray(start, start + WINDOW), [60]).onset) onsets++;
+    }
+    expect(onsets).toBe(2);
+  });
+
   it('stays silent when nothing is played', () => {
     const d = new LiteDetector(WINDOW);
     const buf = signal(null, SAMPLE_RATE * 2, 0);
