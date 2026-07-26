@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Listener } from '../engine/listener';
-import { Matcher, type Mode, type StepResult } from '../engine/matcher';
+import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine/matcher';
 import { recordSession } from '../progress/store';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PieceSource } from '../score/musicxml';
@@ -77,6 +77,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const recordTicker = useRef<number | null>(null);
   const gateWasOpen = useRef(false);
   const [showDisplay, setShowDisplay] = useState(false);
+  /** Per-step outcome, so the score can show what happened where. */
+  const [outcomes, setOutcomes] = useState<Map<number, StepOutcome>>(new Map());
 
   const listener = useRef<Listener | null>(null);
   const matcher = useRef<Matcher | null>(null);
@@ -183,6 +185,23 @@ export function PracticeScreen({ piece, onExit }: Props) {
         recorder.current.addEvent('advanced', undefined, m.current?.index);
         pulse(!done.some((d) => d.outcome !== 'correct'));
       }
+      setOutcomes(new Map(m.allResults.map((r) => [r.stepIndex, r.outcome])));
+      if (m.finished) finish(m.allResults);
+    },
+    [finish, pulse, syncCursor],
+  );
+
+  /** Shared by the listener and by silent mode, so both behave identically. */
+  const wrongNote = useCallback(
+    (pitch: number) => {
+      const m = matcher.current;
+      if (!m) return;
+      m.markWrong();
+      recorder.current.addEvent('wrong', pitch);
+      const res = m.observeWrong(pitch, performance.now());
+      if (res) syncCursor(m);
+      setOutcomes(new Map(m.allResults.map((r) => [r.stepIndex, r.outcome])));
+      pulse(false);
       if (m.finished) finish(m.allResults);
     },
     [finish, pulse, syncCursor],
@@ -241,11 +260,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
         setPhase('arming');
         const l = new Listener({
           onNotes: handleNotes,
-          onWrongNote: () => {
-            matcher.current?.markWrong();
-            recorder.current.addEvent('wrong');
-            pulse(false);
-          },
+          onWrongNote: wrongNote,
           onLevel: (rms, open) => {
             setLevel(rms);
             setGateOpen(open);
@@ -302,6 +317,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
         (window as unknown as Record<string, unknown>).__practice = {
           play: (pitches: number[]) =>
             handleNotes(pitches.map((p) => ({ pitch: p, at: performance.now(), confidence: 0.9 }))),
+          // Routes through the same handler the listener uses, so silent mode
+          // exercises the real path rather than a shortcut around it.
+          playWrong: (pitch: number) => wrongNote(pitch),
           matcher: m,
         };
       }
@@ -313,7 +331,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
           : String(err),
       );
     }
-  }, [timeline, mode, handleNotes, makeMatcher, runLoop]);
+  }, [timeline, mode, handleNotes, makeMatcher, runLoop, recordOn, wrongNote]);
 
   const restart = useCallback(() => {
     const m = matcher.current;
@@ -347,6 +365,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const accuracy = results.length
     ? Math.round((results.filter((r) => r.outcome === 'correct').length / results.length) * 100)
     : 0;
+  const fumbled = results.filter((r) => r.outcome === 'wrong').length;
+  const corrected = results.filter((r) => r.outcome === 'corrected').length;
+  const missed = results.filter((r) => r.outcome === 'missed').length;
   const totalNotes = timeline ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length : 0;
   const reachedEnd = totalNotes > 0 && results.length >= totalNotes;
 
@@ -360,6 +381,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
           layout={layout}
           zoom={zoom}
           cursorStyle={cursorStyle}
+          outcomes={outcomes}
           cursorStep={phase === 'setup' ? 0 : cursorStep}
           onReady={(t) => {
             setTimeline(t);
@@ -541,9 +563,19 @@ export function PracticeScreen({ piece, onExit }: Props) {
           <div className="score-line">
             <span className="big">{accuracy}%</span>
             <span className="label">
-              accurate · {results.filter((r) => r.outcome === 'correct').length} of {results.length} played
+              clean · {results.filter((r) => r.outcome === 'correct').length} of {results.length} played
             </span>
           </div>
+          {/* Fumbles are their own number rather than folded into the score: a
+              mistake she went back and fixed is a different thing from one left
+              standing, and both are worth seeing. */}
+          {(fumbled > 0 || corrected > 0) && (
+            <div className="tally">
+              {fumbled > 0 && <span className="tally-wrong">{fumbled} fumbled</span>}
+              {corrected > 0 && <span className="tally-corrected">{corrected} fixed</span>}
+              {missed > 0 && <span className="tally-missed">{missed} missed</span>}
+            </div>
+          )}
           <div className={reachedEnd ? 'hint good-text' : 'hint'}>
             {reachedEnd
               ? `Played the whole piece — all ${totalNotes} notes`

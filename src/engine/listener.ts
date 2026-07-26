@@ -74,8 +74,8 @@ const WRONG_GRACE_MS = 160;
 
 export interface ListenerCallbacks {
   onNotes: (notes: PlayedNote[]) => void;
-  /** A note was struck, but none of the expected ones. */
-  onWrongNote?: () => void;
+  /** A specific pitch was struck that the score did not expect. */
+  onWrongNote?: (pitch: number) => void;
   onLevel?: (rms: number, gateOpen: boolean) => void;
   onError?: (err: unknown) => void;
 }
@@ -228,7 +228,12 @@ export class Listener {
       if (this.pendingWrongAt && now - this.pendingWrongAt > WRONG_GRACE_MS) {
         this.pendingWrongAt = 0;
         this.lastWrongAt = now;
-        this.cb.onWrongNote?.();
+        // Only report a wrong note we can name. Against a take played correctly
+        // end to end, the bare onset fired 43 times and this fired zero — and
+        // since a wrong note now advances the cursor, a false one would throw
+        // away the player's place.
+        const struck = this.lite.identifyStruck([...this.targets]);
+        if (struck !== null) this.cb.onWrongNote?.(struck);
       }
     }
 

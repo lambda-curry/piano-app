@@ -89,6 +89,8 @@ export class LiteDetector {
   /** Recent harmonic salience per pitch, for per-pitch onset detection. */
   private pitchHistory = new Map<number, number[]>();
   private lastSalience = new Map<number, number>();
+  /** Spectrum from the most recent verify(), reused by identifyStruck(). */
+  private lastMag: Float32Array | null = null;
 
   /**
    * Tell the detector a note has been accepted as played.
@@ -308,6 +310,39 @@ export class LiteDetector {
     }
 
     return { onset, present, ms: performance.now() - t0 };
+  }
+
+  /**
+   * Which unexpected pitch was just struck, if any.
+   *
+   * Only called when an onset matched nothing the score expected, so the cost of
+   * searching the whole keyboard is paid rarely. Naming the pitch — rather than
+   * merely noting that *something* happened — is what makes it safe to act on a
+   * wrong note: a bare onset fires on room noise and on the tail of the previous
+   * note, and advancing the cursor on that would throw the player's place away.
+   *
+   * Returns null when nothing rose convincingly, which is the common case and
+   * exactly the reading a bare onset gets wrong.
+   */
+  identifyStruck(exclude: number[]): number | null {
+    // Reuses the spectrum verify() just computed. Recomputing it would also
+    // overwrite the previous-frame magnitudes that spectral flux differences
+    // against, silently destroying onset detection on the next call.
+    if (!this.lastMag) return null;
+
+    for (const midi of this.estimatePitches(this.lastMag)) {
+      if (exclude.includes(midi)) continue;
+
+      // Same rise test the expected pitches face: a pitch that is merely present
+      // is probably still ringing from earlier, not freshly struck.
+      const history = this.pitchHistory.get(midi) ?? [];
+      const floor = history.length ? Math.min(...history) : Infinity;
+      const score = this.lastSalience.get(midi) ?? 0;
+      if (history.length > 2 && floor !== Infinity && score < floor * PITCH_RISE) continue;
+
+      return midi;
+    }
+    return null;
   }
 
   /**

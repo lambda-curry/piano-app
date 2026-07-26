@@ -21,7 +21,14 @@ export interface PlayedNote {
   confidence: number;
 }
 
-export type StepOutcome = 'correct' | 'wrong' | 'missed';
+/**
+ * How a step ended up.
+ *
+ * `corrected` exists because a mistake that gets fixed is not the same as one
+ * that stands: the player went back, found the note, and got it right. That
+ * deserves to read differently from a fumble left behind.
+ */
+export type StepOutcome = 'correct' | 'wrong' | 'missed' | 'corrected';
 
 export interface StepResult {
   stepIndex: number;
@@ -80,6 +87,8 @@ export class Matcher {
   private startedAt = 0;
   private running = false;
   private unmatchedOnsets = 0;
+  /** Steps left behind wrong or missed, still open to being corrected. */
+  private failed = new Map<number, StepResult>();
 
   constructor(steps: StepView[], options: Partial<MatcherOptions> = {}) {
     this.steps = steps.filter((s) => s.pitches.length > 0);
@@ -142,6 +151,8 @@ export class Matcher {
     this.satisfied.clear();
     this.wrongThisStep = [];
     this.results = [];
+    this.failed.clear();
+    this.unmatchedOnsets = 0;
   }
 
   stop(): void {
@@ -170,6 +181,10 @@ export class Matcher {
 
       if (step.pitches.includes(note.pitch)) {
         this.satisfied.add(note.pitch);
+      } else if (this.correctIfFailed(note.pitch)) {
+        // Repairing an earlier fumble. Nothing to advance — she is fixing the
+        // past, and the cursor stays where the music actually is.
+        continue;
       } else if (this.isUpcoming(note.pitch)) {
         // She's ahead of the cursor — likely we missed a detection rather than
         // her skipping. Advance to catch up instead of marking her wrong.
@@ -228,6 +243,44 @@ export class Matcher {
     this.unmatchedOnsets++;
   }
 
+  /**
+   * An identified wrong pitch: record it and move on.
+   *
+   * Advancing rather than holding keeps the music flowing at the player's pace,
+   * the way a teacher wouldn't stop them mid-phrase. It is only safe because the
+   * pitch was *named* — a bare onset fires on room noise and on the previous
+   * note's tail, and on a take played correctly end to end that produced 43 false
+   * reports against this signal's zero.
+   */
+  observeWrong(pitch: number, now: number): StepResult | null {
+    if (!this.running || this.finished) return null;
+
+    // A note matching something already fumbled is the player going back to fix
+    // it, not a fresh mistake — check that before condemning it.
+    if (this.correctIfFailed(pitch)) return null;
+
+    const step = this.steps[this.cursor];
+    if (!step || step.pitches.includes(pitch)) return null;
+
+    this.wrongThisStep.push(pitch);
+    return this.completeStep('wrong', now);
+  }
+
+  /**
+   * Marks an earlier failed step as corrected if this pitch was what it wanted.
+   * Deliberately does not move the cursor: she is repairing the past, not
+   * relocating to it.
+   */
+  private correctIfFailed(pitch: number): boolean {
+    for (const [index, result] of this.failed) {
+      if (!result.expected.includes(pitch)) continue;
+      result.outcome = 'corrected';
+      this.failed.delete(index);
+      return true;
+    }
+    return false;
+  }
+
   /** Unmatched onsets seen this session; diagnostic, not part of grading. */
   get unmatched(): number {
     return this.unmatchedOnsets;
@@ -283,6 +336,12 @@ export class Matcher {
     if (this.opts.mode === 'tempo') {
       const dueAtMs = (step.beat / this.opts.tempo) * 60000;
       result.timingErrorMs = now - this.startedAt - dueAtMs;
+    }
+
+    // Kept referencable so a later correction can upgrade it in place — the
+    // results array holds the same object the UI paints from.
+    if (result.outcome === 'wrong' || result.outcome === 'missed') {
+      this.failed.set(step.index, result);
     }
 
     this.results.push(result);

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { buildTimeline, type ScoreTimeline } from '../score/model';
 import { toMusicXML, type PieceSource } from '../score/musicxml';
+import type { StepOutcome } from '../engine/matcher';
 
 export type SheetLayout = 'paginated' | 'scroll';
 
@@ -44,6 +45,12 @@ interface Props {
    */
   zoom: number;
   cursorStyle: CursorStyle;
+  /**
+   * What happened at each step, so the score carries the history of the run:
+   * fumbles stay visible where they happened, corrections read differently from
+   * mistakes left behind, and notes never played show as outlines.
+   */
+  outcomes: Map<number, StepOutcome>;
   /** Step index to place the cursor on; -1 hides it. */
   cursorStep: number;
   onReady: (timeline: ScoreTimeline) => void;
@@ -63,17 +70,31 @@ const CURRENT_COLOUR = '#1f7ae0';
 const PLAYED_COLOUR = '#a8b2bd';
 
 /**
+ * Colour per outcome. A fumble left behind and a fumble later repaired should
+ * not look the same — the second is progress, and the score is the natural place
+ * to see where the hard bits were.
+ */
+const OUTCOME_COLOUR: Record<StepOutcome, string> = {
+  correct: PLAYED_COLOUR,
+  wrong: '#e5484d',
+  corrected: '#e0a109',
+  missed: '#c9d1d9',
+};
+
+/**
  * Time constant for the scroll follower. Smaller feels tighter but twitchier;
  * ~190ms tracks a moving target without visible lag or overshoot.
  */
 const FOLLOW_TAU_MS = 190;
 
-export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onReady, onError }: Props) {
+export function SheetMusic({ piece, layout, zoom, cursorStyle, outcomes, cursorStep, onReady, onError }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const stepRef = useRef(0);
   const currentEls = useRef<SVGGElement[]>([]);
+  /** Step index -> its note elements, so a later correction can recolour it. */
+  const stepEls = useRef(new Map<number, SVGGElement[]>());
   const targetX = useRef(0);
   const rafId = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -186,13 +207,17 @@ export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onRea
           tint(el, null);
         });
         currentEls.current = [];
+        stepEls.current.clear();
       }
 
-      // Whatever was current has now been played.
+      // Whatever was current has now been played. Colour it by what actually
+      // happened there, not merely "played".
+      if (currentEls.current.length) stepEls.current.set(stepRef.current - 1, currentEls.current);
+      const leaving = outcomesRef.current.get(stepRef.current - 1);
       for (const el of currentEls.current) {
         el.classList.remove('note-current');
         el.classList.add('note-played');
-        tint(el, played);
+        tint(el, played === null ? null : OUTCOME_COLOUR[leaving ?? 'correct']);
       }
 
       const next: SVGGElement[] = [];
@@ -328,6 +353,19 @@ export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onRea
     cursor.show();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom]);
+
+  // Outcomes arrive after the fact — a correction upgrades a note the cursor has
+  // long since passed — so repaint whenever they change rather than only on move.
+  const outcomesRef = useRef(outcomes);
+  useEffect(() => {
+    outcomesRef.current = outcomes;
+    if (cursorStyle === 'bar') return;
+    for (const [step, els] of stepEls.current) {
+      const outcome = outcomes.get(step);
+      if (!outcome) continue;
+      for (const el of els) tint(el, OUTCOME_COLOUR[outcome]);
+    }
+  }, [outcomes, cursorStyle]);
 
   // Drive the cursor by stepping it, since OSMD has no absolute seek.
   useEffect(() => {

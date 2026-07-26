@@ -801,3 +801,14 @@ button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.tally {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tally-wrong { color: #e5484d; }
+.tally-corrected { color: #e0a109; }
+.tally-missed { color: var(--muted); }

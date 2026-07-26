@@ -181,6 +181,58 @@ describe('recovering from mistakes', () => {
     expect(r.outcome).toBe('wrong');
   });
 
+  it('an identified wrong pitch advances rather than blocking', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+
+    const r = m.observeWrong(61, 100);
+    expect(r?.outcome).toBe('wrong');
+    // The music keeps moving at her pace rather than stopping on a mistake.
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('upgrades a fumble to corrected when she goes back and fixes it', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+
+    m.observeWrong(61, 100); // fumbled step 0, moved on
+    expect(m.allResults[0].outcome).toBe('wrong');
+
+    play(m, 60, 400); // went back and played what step 0 wanted
+    expect(m.allResults[0].outcome).toBe('corrected');
+    // Repairing the past must not move the cursor, which is still on step 1.
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('does not treat a correction as another wrong note', () => {
+    // Otherwise a fumble would cascade: wrong advances, the correction is then
+    // wrong for the *next* step, and one slip walks the cursor down the piece.
+    const m = new Matcher(steps([[60], [62], [64], [65]]));
+    m.start(0);
+
+    m.observeWrong(61, 100);
+    expect(m.currentIndex).toBe(1);
+
+    m.observeWrong(60, 300); // the correction, arriving via the wrong-note path
+    expect(m.currentIndex).toBe(1);
+    expect(m.allResults[0].outcome).toBe('corrected');
+  });
+
+  it('leaves a fumble red when it is never fixed', () => {
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+    m.observeWrong(61, 100);
+    play(m, 62, 300);
+    expect(m.allResults[0].outcome).toBe('wrong');
+  });
+
+  it('ignores a wrong report that names the expected pitch', () => {
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+    expect(m.observeWrong(60, 100)).toBeNull();
+    expect(m.currentIndex).toBe(0);
+  });
+
   it('reports how long the current note has been waited on', () => {
     const m = new Matcher(steps([[60], [62]]));
     m.start(0);
