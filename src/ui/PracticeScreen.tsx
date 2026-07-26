@@ -124,7 +124,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
       setPhase('done');
       setChromeUp(false);
       setResults(final);
-      if (final.length) recordSession(piece.id, final);
+      if (final.length) {
+        const total = timeline ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length : 0;
+        recordSession(piece.id, final, total);
+      }
 
       if (recordTicker.current !== null) window.clearInterval(recordTicker.current);
       recordTicker.current = null;
@@ -344,6 +347,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const accuracy = results.length
     ? Math.round((results.filter((r) => r.outcome === 'correct').length / results.length) * 100)
     : 0;
+  const totalNotes = timeline ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length : 0;
+  const reachedEnd = totalNotes > 0 && results.length >= totalNotes;
 
   return (
     <div className={`practice ${playing ? 'is-playing' : ''}`}>
@@ -532,11 +537,19 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
       {phase === 'done' && (
         <div className="panel">
+          {/* Two separate facts, because one alone misleads: stopping after two
+              clean notes is 100% accurate and 7% of the piece, and reporting
+              only the first reads as "mastered". */}
           <div className="score-line">
             <span className="big">{accuracy}%</span>
             <span className="label">
-              {results.filter((r) => r.outcome === 'correct').length} of {results.length}
+              accurate · {results.filter((r) => r.outcome === 'correct').length} of {results.length} played
             </span>
+          </div>
+          <div className={reachedEnd ? 'hint good-text' : 'hint'}>
+            {reachedEnd
+              ? `Played the whole piece — all ${totalNotes} notes`
+              : `Stopped at note ${results.length} of ${totalNotes}`}
           </div>
           {/* Shown here as well as in setup: Finish switches panels, so a
               recording's outcome was previously reported to a screen that had

@@ -49,7 +49,14 @@ export function LibraryScreen({ onPick, onProgress }: Props) {
                   <span className="piece-sub">{p.composer}</span>
                 </span>
                 <span className="piece-meta">
-                  {stat ? `${Math.round(stat.bestAccuracy * 100)}%` : ''}
+                  {/* Only a completed run-through earns a percentage. Until
+                      then, show how far she has actually got — a partial run
+                      showing "100%" reads as mastered when it isn't. */}
+                  {stat?.completed
+                    ? `${Math.round(stat.bestAccuracy * 100)}%`
+                    : stat?.furthestNotes && stat.totalNotes
+                      ? `${stat.furthestNotes}/${stat.totalNotes}`
+                      : ''}
                   <span className="chev">›</span>
                 </span>
               </button>

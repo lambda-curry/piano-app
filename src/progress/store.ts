@@ -25,9 +25,22 @@ export interface NoteStat {
 
 export interface PieceStat {
   attempts: number;
+  /**
+   * Best accuracy over *complete* run-throughs only.
+   *
+   * Accuracy is correct-over-attempted, so stopping after two clean notes scores
+   * 100% — and recording that would permanently claim the piece was mastered on
+   * the strength of two notes. A partial run says nothing about the piece as a
+   * whole, so it does not touch this.
+   */
   bestAccuracy: number;
   lastPlayed: number;
+  /** Complete run-throughs at 90% or better. */
   completed: number;
+  /** Most notes reached in a single attempt — the honest measure of progress. */
+  furthestNotes: number;
+  /** Notes in the piece, so `furthestNotes` can be read as a fraction. */
+  totalNotes: number;
 }
 
 export interface ProgressData {
@@ -54,7 +67,22 @@ export function load(): ProgressData {
     if (!raw) return empty();
     const parsed = JSON.parse(raw) as ProgressData;
     if (parsed.version !== 1) return empty();
-    return { ...empty(), ...parsed };
+    const data = { ...empty(), ...parsed };
+
+    // Stats written before completion was tracked treated any stopping point as
+    // a finished run, so a two-note session could record 100%. Those figures
+    // can't be trusted and can't be reconstructed, so clear them while keeping
+    // the attempt counts, which were always correct.
+    for (const piece of Object.values(data.pieces)) {
+      if (piece.totalNotes === undefined) {
+        piece.bestAccuracy = 0;
+        piece.completed = 0;
+        piece.furthestNotes = 0;
+        piece.totalNotes = 0;
+      }
+    }
+
+    return data;
   } catch {
     // Corrupt storage shouldn't brick practice; start fresh rather than throw.
     return empty();
@@ -69,8 +97,13 @@ export function save(data: ProgressData): void {
   }
 }
 
-/** Fold one session's results into the running stats. */
-export function recordSession(pieceId: string, results: StepResult[]): ProgressData {
+/**
+ * Fold one session's results into the running stats.
+ *
+ * `totalNotes` is what the piece asks for, not what was attempted — without it
+ * a session that stopped early is indistinguishable from a full run-through.
+ */
+export function recordSession(pieceId: string, results: StepResult[], totalNotes: number): ProgressData {
   const data = load();
 
   for (const r of results) {
@@ -89,12 +122,27 @@ export function recordSession(pieceId: string, results: StepResult[]): ProgressD
   const graded = results.length;
   const correct = results.filter((r) => r.outcome === 'correct').length;
   const accuracy = graded ? correct / graded : 0;
+  const reachedEnd = totalNotes > 0 && graded >= totalNotes;
 
-  const piece = (data.pieces[pieceId] ??= { attempts: 0, bestAccuracy: 0, lastPlayed: 0, completed: 0 });
+  const piece = (data.pieces[pieceId] ??= {
+    attempts: 0,
+    bestAccuracy: 0,
+    lastPlayed: 0,
+    completed: 0,
+    furthestNotes: 0,
+    totalNotes,
+  });
+
   piece.attempts++;
-  piece.bestAccuracy = Math.max(piece.bestAccuracy, accuracy);
   piece.lastPlayed = Date.now();
-  if (accuracy >= 0.9) piece.completed++;
+  piece.totalNotes = totalNotes || piece.totalNotes;
+  piece.furthestNotes = Math.max(piece.furthestNotes, graded);
+
+  // Accuracy and completion are only meaningful for a full run-through.
+  if (reachedEnd) {
+    piece.bestAccuracy = Math.max(piece.bestAccuracy, accuracy);
+    if (accuracy >= 0.9) piece.completed++;
+  }
 
   data.totalSessions++;
   data.totalNotesPlayed += graded;
