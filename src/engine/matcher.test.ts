@@ -157,6 +157,30 @@ describe('recovering from mistakes', () => {
     expect(m.currentIndex).toBe(0);
   });
 
+  it('an unmatched onset is counted but does not spoil the grade', () => {
+    // A live session scored 0% on notes that were all played correctly: the
+    // whole-signal onset fired just before each pitch was recognised. Progress
+    // data steers months of drilling, so this signal is counted only.
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+
+    m.markWrong();
+    m.markWrong();
+    const [r] = play(m, 60, 200);
+
+    expect(r.outcome).toBe('correct');
+    expect(m.unmatched).toBe(2);
+  });
+
+  it('an actual wrong pitch still spoils the grade', () => {
+    // The identified case is trustworthy and must keep counting against her.
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+    play(m, 61, 100);
+    const [r] = play(m, 60, 200);
+    expect(r.outcome).toBe('wrong');
+  });
+
   it('reports how long the current note has been waited on', () => {
     const m = new Matcher(steps([[60], [62]]));
     m.start(0);

@@ -737,7 +737,10 @@ button {
     flex-shrink: 0;
     border-top: none;
     border-left: 1px solid var(--line);
-    justify-content: center;
+    /* `safe` matters: with plain `center`, content taller than the rail is
+       clipped at both ends and the overflow cannot be scrolled to — which hid
+       the Start button's neighbours entirely on a landscape phone. */
+    justify-content: safe center;
     overflow-y: auto;
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
   }
@@ -777,4 +780,14 @@ button {
 .rec-on {
   border-color: var(--bad) !important;
   color: var(--bad) !important;
+}
+
+.disclosure {
+  align-self: flex-start;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  padding: 6px 2px;
+  min-height: 32px;
 }

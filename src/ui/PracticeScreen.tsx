@@ -71,6 +71,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const [recordOn, setRecordOn] = useState(false);
   const [recordNote, setRecordNote] = useState<string | null>(null);
   const recorder = useRef(new SessionRecorder());
+  const recordTicker = useRef<number | null>(null);
+  const [showDisplay, setShowDisplay] = useState(false);
 
   const listener = useRef<Listener | null>(null);
   const matcher = useRef<Matcher | null>(null);
@@ -120,22 +122,25 @@ export function PracticeScreen({ piece, onExit }: Props) {
       setResults(final);
       if (final.length) recordSession(piece.id, final);
 
+      if (recordTicker.current !== null) window.clearInterval(recordTicker.current);
+      recordTicker.current = null;
+
       if (recorder.current.recording && timeline) {
-        recorder.current.stop();
-        const meta = recorder.current.meta({
-          pieceId: piece.id,
-          hand,
-          mode,
-          sampleRate: listener.current?.sampleRate || 22050,
-          startedAt: new Date().toISOString(),
-          steps: forHand(timeline, hand).steps.map((s) => ({
-            index: s.index,
-            pitches: s.pitches,
-            beat: s.beat,
-          })),
-        });
-        setRecordNote('Saving recording…');
-        void recorder.current.upload(meta).then(setRecordNote);
+        setRecordNote('Finishing recording…');
+        void recorder.current
+          .finish({
+            pieceId: piece.id,
+            hand,
+            mode,
+            sampleRate: listener.current?.sampleRate || 22050,
+            startedAt: new Date().toISOString(),
+            steps: forHand(timeline, hand).steps.map((s) => ({
+              index: s.index,
+              pitches: s.pitches,
+              beat: s.beat,
+            })),
+          })
+          .then(setRecordNote);
       }
 
       void stop();
@@ -244,9 +249,14 @@ export function PracticeScreen({ piece, onExit }: Props) {
         listener.current = l;
 
         if (recordOn) {
-          recorder.current.start();
-          setRecordNote(null);
+          recorder.current.start(l.sampleRate || 22050);
           l.onCapture = (samples) => recorder.current.addAudio(samples);
+          // Surface streaming progress so a failing upload is visible while
+          // there's still time to react, not discovered after the take.
+          recordTicker.current = window.setInterval(
+            () => setRecordNote(recorder.current.status),
+            1000,
+          );
         }
 
         // Learn the room before listening for notes — this is what kept the
@@ -423,35 +433,49 @@ export function PracticeScreen({ piece, onExit }: Props) {
             ))}
           </div>
 
-          <div className="cursor-pick">
-            {CURSOR_STYLES.map((c) => (
-              <button
-                key={c.id}
-                className={cursorStyle === c.id ? 'on' : ''}
-                title={c.blurb}
-                onClick={() => {
-                  setCursorStyle(c.id);
-                  localStorage.setItem(CURSOR_KEY, c.id);
-                }}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
+          {/* Appearance is a set-once preference, so it stays folded away —
+              on a landscape phone the rail is only ~390px tall and every
+              always-visible control pushes Start off the screen. */}
+          <button className="disclosure" onClick={() => setShowDisplay((v) => !v)}>
+            Display {showDisplay ? '▾' : '▸'}
+          </button>
 
-          <div className="setup-row">
-            <button className="ghost small" onClick={toggleLayout}>
-              {layout === 'scroll' ? 'One long line' : 'Wrapped lines'}
-            </button>
-            <div className="stepper">
-              <button onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
-                A−
-              </button>
-              <button onClick={() => setZoom(zoomIdx + 1)} disabled={zoomIdx === ZOOM_STEPS.length - 1}>
-                A+
-              </button>
-            </div>
-          </div>
+          {showDisplay && (
+            <>
+              <div className="cursor-pick">
+                {CURSOR_STYLES.map((c) => (
+                  <button
+                    key={c.id}
+                    className={cursorStyle === c.id ? 'on' : ''}
+                    title={c.blurb}
+                    onClick={() => {
+                      setCursorStyle(c.id);
+                      localStorage.setItem(CURSOR_KEY, c.id);
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="setup-row">
+                <button className="ghost small" onClick={toggleLayout}>
+                  {layout === 'scroll' ? 'One long line' : 'Wrapped lines'}
+                </button>
+                <div className="stepper">
+                  <button onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
+                    A−
+                  </button>
+                  <button
+                    onClick={() => setZoom(zoomIdx + 1)}
+                    disabled={zoomIdx === ZOOM_STEPS.length - 1}
+                  >
+                    A+
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
 
           {import.meta.env.DEV && (
             <button
@@ -488,6 +512,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
               {results.filter((r) => r.outcome === 'correct').length} of {results.length}
             </span>
           </div>
+          {/* Shown here as well as in setup: Finish switches panels, so a
+              recording's outcome was previously reported to a screen that had
+              already been replaced. */}
+          {recordNote && <p className={recordNote.startsWith('Saved') ? 'hint good-text' : 'hint'}>{recordNote}</p>}
           <div className="row-2">
             <button className="primary" onClick={() => setPhase('setup')}>
               Again

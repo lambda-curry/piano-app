@@ -1,84 +1,120 @@
-// Dev-only endpoint that receives a practice recording and writes it to disk.
+// Dev-only endpoints that receive a streamed practice recording.
 //
-// The point is to remove all friction from getting real audio off the phone and
-// onto the machine where the detector is being tuned — tap once, and the WAV
-// plus its event log appear in ./recordings ready to replay.
+// Audio arrives in chunks while the session is still being played, appended to a
+// raw PCM file. A final call writes the WAV header and the metadata sidecar. The
+// point is that a session is never lost to one failed request: even an abandoned
+// or crashed take leaves usable audio on disk, and those are often the takes
+// worth studying.
 
 import type { Plugin } from 'vite';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const DIR = resolve(process.cwd(), 'recordings');
+const TMP = resolve(DIR, '.partial');
+
+/** Only ever used as a filename, so keep it to characters that can't escape. */
+const safeId = (raw: string | undefined) => (raw ?? '').replace(/[^a-z0-9-]/gi, '').slice(0, 64);
+
+function wavHeader(dataBytes: number, sampleRate: number): Buffer {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0);
+  h.writeUInt32LE(36 + dataBytes, 4);
+  h.write('WAVE', 8);
+  h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); // PCM
+  h.writeUInt16LE(1, 22); // mono
+  h.writeUInt32LE(sampleRate, 24);
+  h.writeUInt32LE(sampleRate * 2, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write('data', 36);
+  h.writeUInt32LE(dataBytes, 40);
+  return h;
+}
+
+const readBody = (req: NodeJS.ReadableStream): Promise<Buffer> =>
+  new Promise((res, rej) => {
+    const parts: Buffer[] = [];
+    req.on('data', (c: Buffer) => parts.push(c));
+    req.on('end', () => res(Buffer.concat(parts)));
+    req.on('error', rej);
+  });
 
 export function recordPlugin(): Plugin {
   return {
     name: 'piano-record',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/__record', (req, res) => {
-        if (req.method !== 'POST') {
-          res.statusCode = 405;
-          return res.end();
-        }
+      const rates = new Map<string, number>();
 
-        const chunks: Buffer[] = [];
-        req.on('data', (c: Buffer) => chunks.push(c));
-        req.on('end', () => {
+      server.middlewares.use('/__record/chunk', (req, res) => {
+        void (async () => {
           try {
-            const body = Buffer.concat(chunks);
-            const type = req.headers['content-type'] ?? '';
-            const boundary = /boundary=(.+)$/.exec(type)?.[1];
-            if (!boundary) throw new Error('missing multipart boundary');
+            const url = new URL(req.url ?? '', 'http://x');
+            const id = safeId(url.searchParams.get('id') ?? undefined);
+            if (!id) throw new Error('missing id');
+            rates.set(id, Number(url.searchParams.get('rate')) || 22050);
 
-            mkdirSync(DIR, { recursive: true });
-            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            mkdirSync(TMP, { recursive: true });
+            appendFileSync(resolve(TMP, `${id}.pcm`), await readBody(req));
 
-            // Hand-rolled multipart split: the payload is two known parts, and
-            // this avoids a dependency for a dev-only endpoint.
-            const sep = Buffer.from(`--${boundary}`);
-            const parts: Buffer[] = [];
-            let from = 0;
-            for (;;) {
-              const at = body.indexOf(sep, from);
-              if (at < 0) break;
-              if (from > 0) parts.push(body.subarray(from, at));
-              from = at + sep.length;
-            }
-
-            // Collect both parts before writing: the name comes from the meta,
-            // which arrives after the audio, so writing as we go would leave the
-            // pair under mismatched filenames and break replay's lookup.
-            let audio: Buffer | null = null;
-            let metaJson: Buffer | null = null;
-
-            for (const part of parts) {
-              const headerEnd = part.indexOf('\r\n\r\n');
-              if (headerEnd < 0) continue;
-              const header = part.subarray(0, headerEnd).toString();
-              // Trailing CRLF belongs to the boundary, not the content.
-              const content = part.subarray(headerEnd + 4, part.length - 2);
-
-              if (header.includes('name="meta"')) metaJson = content;
-              else if (header.includes('name="audio"')) audio = content;
-            }
-
-            const pieceId = metaJson
-              ? ((JSON.parse(metaJson.toString()) as { pieceId?: string }).pieceId ?? 'session')
-              : 'session';
-            const base = `${pieceId}-${stamp}`;
-
-            if (metaJson) writeFileSync(resolve(DIR, `${base}.json`), metaJson);
-            if (audio) writeFileSync(resolve(DIR, `${base}.wav`), audio);
-
-            server.config.logger.info(`[record] saved recordings/${base}.{wav,json}`);
             res.setHeader('content-type', 'application/json');
-            res.end(JSON.stringify({ name: base }));
+            res.end('{"ok":true}');
           } catch (err) {
-            server.config.logger.error(`[record] ${String(err)}`);
+            server.config.logger.error(`[record] chunk: ${String(err)}`);
             res.statusCode = 500;
             res.end(JSON.stringify({ error: String(err) }));
           }
-        });
+        })();
+      });
+
+      server.middlewares.use('/__record/finish', (req, res) => {
+        void (async () => {
+          try {
+            const url = new URL(req.url ?? '', 'http://x');
+            const id = safeId(url.searchParams.get('id') ?? undefined);
+            const raw = await readBody(req);
+            const meta = JSON.parse(raw.toString()) as { pieceId?: string; sampleRate?: number };
+
+            const pcmPath = resolve(TMP, `${id}.pcm`);
+            if (!existsSync(pcmPath)) throw new Error('no audio was received for this session');
+
+            const sampleRate = meta.sampleRate ?? rates.get(id) ?? 22050;
+            const pcm = readFileSync(pcmPath);
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            const name = `${meta.pieceId ?? 'session'}-${stamp}`;
+
+            mkdirSync(DIR, { recursive: true });
+            writeFileSync(resolve(DIR, `${name}.wav`), Buffer.concat([wavHeader(pcm.length, sampleRate), pcm]));
+            writeFileSync(resolve(DIR, `${name}.json`), raw);
+            rmSync(pcmPath, { force: true });
+
+            const seconds = +(pcm.length / 2 / sampleRate).toFixed(1);
+            server.config.logger.info(`[record] saved recordings/${name}.{wav,json} (${seconds}s)`);
+
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ name, seconds }));
+          } catch (err) {
+            server.config.logger.error(`[record] finish: ${String(err)}`);
+            res.statusCode = 500;
+            res.end(JSON.stringify({ error: String(err) }));
+          }
+        })();
+      });
+
+      // Recover audio from sessions that were never finished — a stalled take
+      // that got abandoned is still worth replaying.
+      server.middlewares.use('/__record/partials', (_req, res) => {
+        const items = existsSync(TMP)
+          ? require('node:fs')
+              .readdirSync(TMP)
+              .filter((f: string) => f.endsWith('.pcm'))
+              .map((f: string) => ({ file: f, bytes: statSync(resolve(TMP, f)).size }))
+          : [];
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(items));
       });
     },
   };

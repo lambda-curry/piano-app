@@ -5,21 +5,24 @@
 // like. Room reflections, key noise, sustain blur and the mic's own AGC-free
 // response all change the signal in ways worth tuning against directly.
 //
-// A session records three things: the raw audio, every note the detector
-// reported, and the score it was played against. Together they replay
-// deterministically offline, so a threshold change can be judged against real
-// playing instead of a guess.
+// Audio streams to the dev server as it is captured rather than being uploaded
+// in one go at the end. A single request at Finish means one failure — a dev
+// server restarting on a file change, a backgrounded tab, a force quit — throws
+// away a take the player has to perform again. Streaming also means a session
+// that stalls and gets abandoned is still on disk, and those are exactly the
+// sessions worth studying.
 
 export interface RecordedEvent {
   /** Milliseconds from the start of the recording. */
   atMs: number;
   kind: 'detected' | 'advanced' | 'wrong' | 'expected';
   pitch?: number;
-  /** For 'expected': the step the cursor moved to. */
+  /** For 'advanced': the step the cursor moved to. */
   step?: number;
 }
 
 export interface SessionMeta {
+  sessionId: string;
   pieceId: string;
   hand: string;
   mode: string;
@@ -30,30 +33,46 @@ export interface SessionMeta {
   events: RecordedEvent[];
 }
 
+/** How often buffered audio is pushed to the server. */
+const FLUSH_MS = 2000;
+
 export class SessionRecorder {
-  private chunks: Float32Array[] = [];
+  private pending: Float32Array[] = [];
   private events: RecordedEvent[] = [];
   private started = 0;
   private active = false;
+  private timer: number | null = null;
+  private sessionId = '';
+  private uploadedSamples = 0;
+  private failures = 0;
+  private inFlight: Promise<void> = Promise.resolve();
 
-  start(): void {
-    this.chunks = [];
+  /** Latest human-readable state, for display. */
+  status = '';
+
+  start(sampleRate: number): void {
+    this.pending = [];
     this.events = [];
     this.started = performance.now();
     this.active = true;
+    this.uploadedSamples = 0;
+    this.failures = 0;
+    this.sessionId = `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+    this.status = 'recording…';
+
+    this.timer = window.setInterval(() => void this.flush(sampleRate), FLUSH_MS);
   }
 
   get recording(): boolean {
     return this.active;
   }
 
-  get durationMs(): number {
-    return this.active ? performance.now() - this.started : 0;
+  get id(): string {
+    return this.sessionId;
   }
 
-  /** Called with each block the mic captures. Copies, since the caller reuses buffers. */
   addAudio(samples: Float32Array): void {
-    if (this.active) this.chunks.push(new Float32Array(samples));
+    if (this.active) this.pending.push(new Float32Array(samples));
   }
 
   addEvent(kind: RecordedEvent['kind'], pitch?: number, step?: number): void {
@@ -61,79 +80,70 @@ export class SessionRecorder {
     this.events.push({ atMs: Math.round(performance.now() - this.started), kind, pitch, step });
   }
 
-  stop(): void {
-    this.active = false;
-  }
-
-  private flatten(): Float32Array {
-    const total = this.chunks.reduce((n, c) => n + c.length, 0);
-    const out = new Float32Array(total);
+  private drain(): Int16Array {
+    const total = this.pending.reduce((n, c) => n + c.length, 0);
+    const out = new Int16Array(total);
     let at = 0;
-    for (const c of this.chunks) {
-      out.set(c, at);
-      at += c.length;
+    for (const chunk of this.pending) {
+      for (let i = 0; i < chunk.length; i++) {
+        out[at++] = Math.max(-1, Math.min(1, chunk[i])) * 0x7fff;
+      }
     }
+    this.pending = [];
     return out;
   }
 
-  /** 16-bit PCM mono WAV — universally readable, and small enough to post. */
-  toWav(sampleRate: number): Blob {
-    const samples = this.flatten();
-    const buffer = new ArrayBuffer(44 + samples.length * 2);
-    const view = new DataView(buffer);
+  /** Serialised so chunks always append in order. */
+  private flush(sampleRate: number): Promise<void> {
+    if (!this.pending.length) return this.inFlight;
 
-    const ascii = (offset: number, text: string) => {
-      for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
-    };
+    const pcm = this.drain();
+    this.inFlight = this.inFlight.then(async () => {
+      try {
+        const res = await fetch(`/__record/chunk?id=${this.sessionId}&rate=${sampleRate}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/octet-stream' },
+          body: pcm.buffer as ArrayBuffer,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        this.uploadedSamples += pcm.length;
+        this.status = `recording… ${(this.uploadedSamples / sampleRate).toFixed(0)}s saved`;
+      } catch (err) {
+        // Put it back so the next flush retries rather than dropping audio.
+        this.pending.unshift(Float32Array.from(pcm, (v) => v / 0x7fff));
+        this.failures++;
+        this.status = `recording… (${this.failures} upload retries)`;
+        console.warn('[record] chunk failed', err);
+      }
+    });
 
-    ascii(0, 'RIFF');
-    view.setUint32(4, 36 + samples.length * 2, true);
-    ascii(8, 'WAVE');
-    ascii(12, 'fmt ');
-    view.setUint32(16, 16, true); // PCM header size
-    view.setUint16(20, 1, true); // format: PCM
-    view.setUint16(22, 1, true); // channels
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * 2, true); // byte rate
-    view.setUint16(32, 2, true); // block align
-    view.setUint16(34, 16, true); // bits per sample
-    ascii(36, 'data');
-    view.setUint32(40, samples.length * 2, true);
-
-    for (let i = 0; i < samples.length; i++) {
-      const clamped = Math.max(-1, Math.min(1, samples[i]));
-      view.setInt16(44 + i * 2, clamped * 0x7fff, true);
-    }
-
-    return new Blob([buffer], { type: 'audio/wav' });
+    return this.inFlight;
   }
 
-  meta(base: Omit<SessionMeta, 'events'>): SessionMeta {
-    return { ...base, events: this.events };
-  }
+  /** Flush the tail and write the sidecar metadata. Returns a status string. */
+  async finish(meta: Omit<SessionMeta, 'events' | 'sessionId'>): Promise<string> {
+    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer = null;
+    this.active = false;
 
-  /**
-   * Post to the dev server, which writes it into ./recordings.
-   * Falls back to a file download if that endpoint isn't there.
-   */
-  async upload(meta: SessionMeta): Promise<string> {
-    const form = new FormData();
-    form.append('audio', this.toWav(meta.sampleRate), 'session.wav');
-    form.append('meta', JSON.stringify(meta, null, 2));
+    await this.flush(meta.sampleRate);
+    await this.inFlight;
+
+    const full: SessionMeta = { ...meta, sessionId: this.sessionId, events: this.events };
 
     try {
-      const res = await fetch('/__record', { method: 'POST', body: form });
+      const res = await fetch(`/__record/finish?id=${this.sessionId}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(full, null, 2),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { name } = (await res.json()) as { name: string };
-      return `Saved as ${name}`;
-    } catch {
-      const url = URL.createObjectURL(this.toWav(meta.sampleRate));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${meta.pieceId}-${Date.now()}.wav`;
-      a.click();
-      URL.revokeObjectURL(url);
-      return 'Downloaded (dev server not reachable)';
+      const { name, seconds } = (await res.json()) as { name: string; seconds: number };
+      this.status = `Saved ${seconds}s → ${name}`;
+      return this.status;
+    } catch (err) {
+      this.status = `Saved audio, but metadata failed: ${err instanceof Error ? err.message : String(err)}`;
+      return this.status;
     }
   }
 }

@@ -79,6 +79,7 @@ export class Matcher {
   private results: StepResult[] = [];
   private startedAt = 0;
   private running = false;
+  private unmatchedOnsets = 0;
 
   constructor(steps: StepView[], options: Partial<MatcherOptions> = {}) {
     this.steps = steps.filter((s) => s.pitches.length > 0);
@@ -212,15 +213,24 @@ export class Matcher {
   }
 
   /**
-   * Record that something was struck that wasn't expected, without knowing which
-   * pitch. Naming the wrong note would need full transcription, which costs far
-   * more than the feedback is worth — "that wasn't it" is the whole message.
+   * Something was struck that no expected pitch claimed.
+   *
+   * Counted but deliberately kept *out* of grading. The signal comes from a
+   * whole-signal onset that can cross threshold a frame before the expected
+   * pitch's own energy does, so on real audio it fires on correct notes — a
+   * first live session scored 0% on notes that were all played correctly.
+   * Progress data drives which notes get drilled for months, so a false "wrong"
+   * is far more costly than a missed one. It stays as visual feedback only until
+   * it can be validated against recorded sessions.
    */
   markWrong(): void {
     if (!this.running || this.finished) return;
-    // -1 stands for "an unidentified wrong note", enough to spoil the step's
-    // clean run without polluting per-pitch statistics.
-    if (!this.wrongThisStep.includes(-1)) this.wrongThisStep.push(-1);
+    this.unmatchedOnsets++;
+  }
+
+  /** Unmatched onsets seen this session; diagnostic, not part of grading. */
+  get unmatched(): number {
+    return this.unmatchedOnsets;
   }
 
   /** Jump the cursor back, e.g. she restarted a measure. */
