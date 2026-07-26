@@ -2,11 +2,11 @@
 // in Chrome on Jackie's Android? Runs both candidate detectors on the same live
 // mic feed and reports what each actually costs on the device.
 
-import { AmtDetector, AUDIO_N_SAMPLES } from './amt';
-import { LiteDetector, midiToName } from './lite';
-import { Mic } from './mic';
-import { CASES, describe, score, synthesize } from './selftest';
-import { NoiseGate } from './gate';
+import { AmtDetector, AUDIO_N_SAMPLES } from './audio/amt';
+import { LiteDetector, midiToName } from './audio/lite';
+import { Mic } from './audio/mic';
+import { CASES, describe, score, synthesize } from './audio/selftest';
+import { NoiseGate } from './audio/gate';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -282,8 +282,8 @@ Object.assign(window as unknown as Record<string, unknown>, {
     lite,
     mic,
     synthesize,
-    bench: async () => (await import('./bench')).benchAll(),
-    profile: async (b?: string) => (await import('./bench')).profileOps(b),
+    bench: async () => (await import('./audio/bench')).benchAll(),
+    profile: async (b?: string) => (await import('./audio/bench')).profileOps(b),
   },
 });
 

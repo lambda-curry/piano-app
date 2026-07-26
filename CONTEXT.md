@@ -108,6 +108,38 @@ as a cheap onset trigger, not as the note recogniser.
 **These are not exclusive** — (2) is the fast path, (1) is the fallback for
 free-play and import. The spike measures both.
 
+## How it's built
+
+```
+src/
+  audio/     mic capture, Basic Pitch detection, noise gate, benchmarks
+  score/     compact notation -> MusicXML, bundled repertoire, timeline model
+  engine/    matcher (wait + tempo modes), listener (mic -> notes)
+  progress/  local storage, weak-note ranking
+  ui/        library, practice, progress screens, OSMD wrapper
+```
+
+**Repertoire is authored, not licensed.** Pieces are written in a compact
+notation (`"E4/q E4 F4 G4 | G4 F4 E4 D4"`) and compiled to MusicXML. Measure
+lengths are validated at compile time, so an authoring slip fails a test rather
+than silently misrendering.
+
+**The timeline comes from OSMD's own cursor**, not from re-parsing the notation.
+That guarantees step N is exactly where the visual cursor lands after N calls to
+`next()` — the two cannot drift. Note that the matcher skips rest-only steps, so
+its internal index is *not* the cursor position; `StepView.index` carries the
+real one.
+
+**Score-informed filtering is where the noise problem finally goes away.** The
+listener only accepts pitches the music is about to ask for, plus notes within
+two semitones so a genuine wrong-key press is still caught and reported.
+
+### Testing without a piano
+
+`?silent=1` runs the full practice loop with no microphone, exposing
+`window.__practice.play([midi...])`. Used to verify the whole chain end to end;
+also lets the app be clicked through away from an instrument.
+
 ## The gating risk
 
 **Resolved on desktop; still open on phones.** Basic Pitch on the WASM backend

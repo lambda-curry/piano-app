@@ -7,6 +7,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem minip3.tail769eb9.ts.net"
   },
   "keywords": [],
@@ -17,13 +19,21 @@
   "type": "module",
   "devDependencies": {
     "@types/node": "^26.1.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
     "typescript": "^7.0.2",
-    "vite": "^8.1.5"
+    "vite": "^8.1.5",
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^4.1.10"
   },
   "dependencies": {
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs": "^4.22.0",
-    "@tensorflow/tfjs-backend-wasm": "^4.22.0"
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "opensheetmusicdisplay": "^2.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "pnpm": {
     "overrides": {

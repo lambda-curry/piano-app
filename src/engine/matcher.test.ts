@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { Matcher, type StepView } from './matcher';
+
+const steps = (spec: number[][]): StepView[] =>
+  spec.map((pitches, i) => ({ index: i, pitches, beat: i, duration: 1 }));
+
+const play = (m: Matcher, pitch: number, at: number) => m.observe([{ pitch, at, confidence: 0.9 }], at);
+
+describe('wait mode', () => {
+  it('advances only when the expected note is played', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+
+    expect(m.currentIndex).toBe(0);
+    play(m, 60, 100);
+    expect(m.currentIndex).toBe(1);
+    play(m, 62, 200);
+    expect(m.currentIndex).toBe(2);
+  });
+
+  it('does not advance on a wrong note', () => {
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+
+    play(m, 61, 100);
+    expect(m.currentIndex).toBe(0);
+
+    const done = play(m, 60, 200);
+    expect(m.currentIndex).toBe(1);
+    // The earlier fumble is remembered against the step she eventually got.
+    expect(done[0].outcome).toBe('wrong');
+  });
+
+  it('records hesitation', () => {
+    const m = new Matcher(steps([[60], [62]]));
+    m.start(0);
+    const [r] = play(m, 60, 1500);
+    expect(r.hesitationMs).toBe(1500);
+  });
+
+  it('requires every note of a chord by default', () => {
+    const m = new Matcher(steps([[60, 64, 67], [72]]));
+    m.start(0);
+
+    play(m, 60, 10);
+    play(m, 64, 20);
+    expect(m.currentIndex).toBe(0);
+
+    play(m, 67, 30);
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('can credit a partial chord when tolerance is relaxed', () => {
+    const m = new Matcher(steps([[60, 64, 67], [72]]), { chordTolerance: 0.6 });
+    m.start(0);
+
+    play(m, 60, 10);
+    play(m, 64, 20);
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('resyncs when she is ahead of the cursor', () => {
+    // A missed detection on step 0 must not strand her: playing step 1's note
+    // catches the cursor up rather than counting as a wrong note.
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+
+    play(m, 62, 100);
+    expect(m.currentIndex).toBe(2);
+    expect(m.allResults[0].outcome).toBe('missed');
+  });
+
+  it('does not resync to a distant note', () => {
+    const m = new Matcher(steps([[60], [62], [64], [65], [67]]));
+    m.start(0);
+
+    play(m, 67, 100); // four steps ahead — treat as a wrong note, not a skip
+    expect(m.currentIndex).toBe(0);
+  });
+
+  it('supports restarting a measure', () => {
+    const m = new Matcher(steps([[60], [62], [64]]));
+    m.start(0);
+    play(m, 60, 10);
+    play(m, 62, 20);
+    expect(m.currentIndex).toBe(2);
+
+    m.seek(0, 30);
+    expect(m.currentIndex).toBe(0);
+    play(m, 60, 40);
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('reports finished at the end', () => {
+    const m = new Matcher(steps([[60]]));
+    m.start(0);
+    play(m, 60, 10);
+    expect(m.finished).toBe(true);
+  });
+
+  it('exposes a narrow set of pitches to listen for', () => {
+    const m = new Matcher(steps([[60], [62], [64], [90]]));
+    m.start(0);
+    const active = m.activePitches;
+    expect(active.has(60)).toBe(true);
+    expect(active.has(64)).toBe(true);
+    // Far-future notes stay out of the filter, so noise there is ignorable.
+    expect(active.has(90)).toBe(false);
+  });
+});
+
+describe('tempo mode', () => {
+  it('marks a step missed once its window passes', () => {
+    const m = new Matcher(steps([[60], [62]]), { mode: 'tempo', tempo: 60, timingWindowMs: 200 });
+    m.start(0);
+
+    // At 60bpm each beat is 1000ms; step 0 is due at 0ms.
+    expect(m.tick(100)).toHaveLength(0);
+    const out = m.tick(400);
+    expect(out[0].outcome).toBe('missed');
+    expect(m.currentIndex).toBe(1);
+  });
+
+  it('records signed timing error', () => {
+    const m = new Matcher(steps([[60], [62]]), { mode: 'tempo', tempo: 60 });
+    m.start(0);
+    const [r] = play(m, 60, 120);
+    expect(r.timingErrorMs).toBe(120);
+  });
+
+  it('counts a note played within the window as correct', () => {
+    const m = new Matcher(steps([[60], [62]]), { mode: 'tempo', tempo: 60, timingWindowMs: 500 });
+    m.start(0);
+    const [r] = play(m, 60, 300);
+    expect(r.outcome).toBe('correct');
+    expect(m.tick(400)).toHaveLength(0);
+  });
+});
+
+describe('robustness', () => {
+  it('ignores rest-only steps', () => {
+    const m = new Matcher(steps([[60], [], [62]]));
+    m.start(0);
+    play(m, 60, 10);
+    play(m, 62, 20);
+    expect(m.finished).toBe(true);
+  });
+
+  it('does nothing before start', () => {
+    const m = new Matcher(steps([[60]]));
+    expect(play(m, 60, 10)).toHaveLength(0);
+  });
+
+  it('ignores input after finishing', () => {
+    const m = new Matcher(steps([[60]]));
+    m.start(0);
+    play(m, 60, 10);
+    expect(play(m, 62, 20)).toHaveLength(0);
+  });
+});

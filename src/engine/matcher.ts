@@ -1,0 +1,246 @@
+// The practice engine: decides whether what was played matches what the score
+// asked for, and when to advance.
+//
+// Two modes, sharing one matcher:
+//   wait  — the score holds until the expected notes are played. No time
+//           pressure, and the app always knows exactly where she is.
+//   tempo — the cursor advances on a clock and notes are graded against when
+//           they should have happened.
+//
+// Deliberately forgiving, because the hard case here isn't expressive rubato
+// (what score-following research benchmarks) — it's a learner stopping mid-bar,
+// repeating a measure, or hitting a neighbouring key first. Those must not
+// derail the session.
+
+export type Mode = 'wait' | 'tempo';
+
+export interface PlayedNote {
+  pitch: number;
+  /** Milliseconds, performance.now() domain. */
+  at: number;
+  confidence: number;
+}
+
+export type StepOutcome = 'correct' | 'wrong' | 'missed';
+
+export interface StepResult {
+  stepIndex: number;
+  outcome: StepOutcome;
+  expected: number[];
+  played: number[];
+  /** Milliseconds from the step becoming current to it being satisfied. */
+  hesitationMs: number;
+  /** Signed timing error in ms; tempo mode only. */
+  timingErrorMs?: number;
+}
+
+export interface MatcherOptions {
+  mode: Mode;
+  /** Beats per minute, quarter-note beats. */
+  tempo: number;
+  /**
+   * How much of a chord must land before advancing. Below 1 a learner can be
+   * credited for the melody while still fumbling an inner voice.
+   */
+  chordTolerance: number;
+  /** Tempo mode: how late a note can be and still count. */
+  timingWindowMs: number;
+  /** Notes arriving within this window are treated as one simultaneous chord. */
+  chordWindowMs: number;
+}
+
+export const DEFAULT_OPTIONS: MatcherOptions = {
+  mode: 'wait',
+  tempo: 90,
+  chordTolerance: 1,
+  timingWindowMs: 600,
+  chordWindowMs: 180,
+};
+
+export interface StepView {
+  index: number;
+  pitches: number[];
+  beat: number;
+  duration: number;
+}
+
+/**
+ * Matches played notes against a step list. Framework-free and clock-injected so
+ * the whole thing is unit-testable without audio or a browser.
+ */
+export class Matcher {
+  private steps: StepView[];
+  private opts: MatcherOptions;
+
+  private cursor = 0;
+  private stepEnteredAt = 0;
+  private satisfied = new Set<number>();
+  private wrongThisStep: number[] = [];
+  private results: StepResult[] = [];
+  private startedAt = 0;
+  private running = false;
+
+  constructor(steps: StepView[], options: Partial<MatcherOptions> = {}) {
+    this.steps = steps.filter((s) => s.pitches.length > 0);
+    this.opts = { ...DEFAULT_OPTIONS, ...options };
+  }
+
+  get currentIndex(): number {
+    return this.cursor;
+  }
+
+  get current(): StepView | undefined {
+    return this.steps[this.cursor];
+  }
+
+  get finished(): boolean {
+    return this.cursor >= this.steps.length;
+  }
+
+  get allResults(): StepResult[] {
+    return this.results;
+  }
+
+  /** Pitches worth listening for right now — the score-informed detection filter. */
+  get activePitches(): Set<number> {
+    const s = new Set<number>();
+    for (let i = this.cursor; i < Math.min(this.cursor + 3, this.steps.length); i++) {
+      for (const p of this.steps[i].pitches) s.add(p);
+    }
+    return s;
+  }
+
+  start(now: number): void {
+    this.running = true;
+    this.startedAt = now;
+    this.stepEnteredAt = now;
+    this.cursor = 0;
+    this.satisfied.clear();
+    this.wrongThisStep = [];
+    this.results = [];
+  }
+
+  stop(): void {
+    this.running = false;
+  }
+
+  /** Beats elapsed since start, for driving the cursor in tempo mode. */
+  beatsElapsed(now: number): number {
+    return ((now - this.startedAt) / 60000) * this.opts.tempo;
+  }
+
+  /**
+   * Feed detected onsets. Returns any steps completed by this batch.
+   *
+   * Notes not in the current expectation are recorded as wrong but never advance
+   * the cursor — a wrong note is information, not a reason to lose her place.
+   */
+  observe(notes: PlayedNote[], now: number): StepResult[] {
+    if (!this.running || this.finished) return [];
+
+    const completed: StepResult[] = [];
+
+    for (const note of notes) {
+      const step = this.steps[this.cursor];
+      if (!step) break;
+
+      if (step.pitches.includes(note.pitch)) {
+        this.satisfied.add(note.pitch);
+      } else if (this.isUpcoming(note.pitch)) {
+        // She's ahead of the cursor — likely we missed a detection rather than
+        // her skipping. Advance to catch up instead of marking her wrong.
+        const jumped = this.resyncTo(note.pitch, now);
+        if (jumped) completed.push(...jumped);
+        continue;
+      } else {
+        if (!this.wrongThisStep.includes(note.pitch)) this.wrongThisStep.push(note.pitch);
+        continue;
+      }
+
+      const needed = Math.max(1, Math.ceil(step.pitches.length * this.opts.chordTolerance));
+      if (this.satisfied.size >= needed) {
+        completed.push(this.completeStep('correct', now));
+      }
+    }
+
+    return completed;
+  }
+
+  /**
+   * Tempo mode only: call on a clock. Any step whose window has passed without
+   * being played is recorded as missed and the cursor moves on.
+   */
+  tick(now: number): StepResult[] {
+    if (!this.running || this.finished || this.opts.mode !== 'tempo') return [];
+
+    const out: StepResult[] = [];
+    const beats = this.beatsElapsed(now);
+
+    while (!this.finished) {
+      const step = this.steps[this.cursor];
+      const dueAtMs = (step.beat / this.opts.tempo) * 60000;
+      const elapsedMs = now - this.startedAt;
+      if (elapsedMs - dueAtMs <= this.opts.timingWindowMs) break;
+      void beats;
+      out.push(this.completeStep(this.satisfied.size > 0 ? 'correct' : 'missed', now));
+    }
+
+    return out;
+  }
+
+  /** Jump the cursor back, e.g. she restarted a measure. */
+  seek(stepIndex: number, now: number): void {
+    this.cursor = Math.max(0, Math.min(stepIndex, this.steps.length));
+    this.stepEnteredAt = now;
+    this.satisfied.clear();
+    this.wrongThisStep = [];
+  }
+
+  private isUpcoming(pitch: number): boolean {
+    // Only look a short way ahead: a note matching something eight steps away is
+    // more likely a detection error than a genuine skip.
+    for (let i = this.cursor + 1; i < Math.min(this.cursor + 3, this.steps.length); i++) {
+      if (this.steps[i].pitches.includes(pitch)) return true;
+    }
+    return false;
+  }
+
+  private resyncTo(pitch: number, now: number): StepResult[] {
+    const out: StepResult[] = [];
+    for (let i = this.cursor + 1; i < Math.min(this.cursor + 3, this.steps.length); i++) {
+      if (!this.steps[i].pitches.includes(pitch)) continue;
+      while (this.cursor < i) out.push(this.completeStep('missed', now));
+      this.satisfied.add(pitch);
+      const step = this.steps[this.cursor];
+      if (step) {
+        const needed = Math.max(1, Math.ceil(step.pitches.length * this.opts.chordTolerance));
+        if (this.satisfied.size >= needed) out.push(this.completeStep('correct', now));
+      }
+      return out;
+    }
+    return out;
+  }
+
+  private completeStep(outcome: StepOutcome, now: number): StepResult {
+    const step = this.steps[this.cursor];
+    const result: StepResult = {
+      stepIndex: step.index,
+      outcome: this.wrongThisStep.length && outcome === 'correct' ? 'wrong' : outcome,
+      expected: [...step.pitches],
+      played: [...this.satisfied],
+      hesitationMs: now - this.stepEnteredAt,
+    };
+
+    if (this.opts.mode === 'tempo') {
+      const dueAtMs = (step.beat / this.opts.tempo) * 60000;
+      result.timingErrorMs = now - this.startedAt - dueAtMs;
+    }
+
+    this.results.push(result);
+    this.cursor++;
+    this.stepEnteredAt = now;
+    this.satisfied.clear();
+    this.wrongThisStep = [];
+    return result;
+  }
+}
