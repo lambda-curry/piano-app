@@ -50,6 +50,36 @@ export class SessionRecorder {
   /** Latest human-readable state, for display. */
   status = '';
 
+  /**
+   * Round-trips a tiny chunk to prove the phone can actually reach the dev
+   * server, without spending a take to find out. A stale cached build or an
+   * unreachable server both look identical from the player's side — silence —
+   * so this makes the difference visible before playing rather than after.
+   */
+  static async testConnection(): Promise<string> {
+    const id = `probe-${Date.now().toString(36)}`;
+    try {
+      const probe = new Int16Array(256);
+      const chunk = await fetch(`/__record/chunk?id=${id}&rate=22050`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: probe.buffer as ArrayBuffer,
+      });
+      if (!chunk.ok) throw new Error(`chunk HTTP ${chunk.status}`);
+
+      const done = await fetch(`/__record/finish?id=${id}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pieceId: 'connection-probe', sampleRate: 22050, steps: [], events: [] }),
+      });
+      if (!done.ok) throw new Error(`finish HTTP ${done.status}`);
+
+      return '✓ Connected — recordings will reach the dev machine';
+    } catch (err) {
+      return `✗ Cannot reach dev server (${err instanceof Error ? err.message : String(err)}) — try a hard reload`;
+    }
+  }
+
   start(sampleRate: number): void {
     this.pending = [];
     this.events = [];

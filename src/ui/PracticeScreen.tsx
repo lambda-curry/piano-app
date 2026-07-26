@@ -478,12 +478,23 @@ export function PracticeScreen({ piece, onExit }: Props) {
           )}
 
           {import.meta.env.DEV && (
-            <button
-              className={recordOn ? 'ghost small rec-on' : 'ghost small'}
-              onClick={() => setRecordOn((v) => !v)}
-            >
-              {recordOn ? '● Recording this run' : 'Record this run (dev)'}
-            </button>
+            <div className="setup-row">
+              <button
+                className={recordOn ? 'ghost small rec-on' : 'ghost small'}
+                onClick={() => setRecordOn((v) => !v)}
+              >
+                {recordOn ? '● Recording' : 'Record (dev)'}
+              </button>
+              <button
+                className="ghost small"
+                onClick={() => {
+                  setRecordNote('Testing…');
+                  void SessionRecorder.testConnection().then(setRecordNote);
+                }}
+              >
+                Test link
+              </button>
+            </div>
           )}
           {recordNote && <p className="hint">{recordNote}</p>}
 
