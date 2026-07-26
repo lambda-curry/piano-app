@@ -172,21 +172,35 @@ export class LiteDetector {
     const binHz = SAMPLE_RATE / n;
     const present: number[] = [];
 
+    const salience = (midi: number): number => {
+      const f0 = midiToFreq(midi);
+      let score = 0;
+      for (let h = 1; h <= N_HARMONICS; h++) {
+        const bin = Math.round((f0 * h) / binHz);
+        if (bin >= half) break;
+        let peak = 0;
+        for (let d = -1; d <= 1; d++) {
+          const b = bin + d;
+          if (b >= 0 && b < half) peak = Math.max(peak, mag[b]);
+        }
+        score += peak / h;
+      }
+      return score;
+    };
+
     if (onset && total > 1e-3) {
       for (const midi of expected) {
-        const f0 = midiToFreq(midi);
-        let score = 0;
-        for (let h = 1; h <= N_HARMONICS; h++) {
-          const bin = Math.round((f0 * h) / binHz);
-          if (bin >= half) break;
-          let peak = 0;
-          for (let d = -1; d <= 1; d++) {
-            const b = bin + d;
-            if (b >= 0 && b < half) peak = Math.max(peak, mag[b]);
-          }
-          score += peak / h;
-        }
-        if (score > total * 0.018) present.push(midi);
+        const score = salience(midi);
+        if (score <= total * 0.018) continue;
+
+        // A note an octave (or two) below deposits real energy on this pitch —
+        // C4 sits exactly on C2's fourth harmonic — so a struck C2 would
+        // otherwise register as the C4 the score is waiting for. If a lower
+        // octave explains the energy better, this pitch isn't really sounding.
+        const shadowed = [12, 24].some((down) => midi - down >= 21 && salience(midi - down) > score * 1.25);
+        if (shadowed) continue;
+
+        present.push(midi);
       }
     }
 

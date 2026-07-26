@@ -66,27 +66,31 @@ export function buildTimeline(osmd: OpenSheetMusicDisplay, tempo: number): Score
   // Bounded so a malformed score can't spin forever.
   for (let guard = 0; guard < 5000 && !cursor.Iterator.EndReached; guard++) {
     const notes = cursor.NotesUnderCursor();
-    const pitches: number[] = [];
-    const hands: Hand[] = [];
+    // Kept as pairs until sorted: `pitches` and `hands` are parallel arrays, and
+    // sorting one without the other silently swaps which hand plays what.
+    const voiced: { midi: number; hand: Hand }[] = [];
 
     for (const note of notes) {
       if (note.isRest()) continue;
       const midi = note.halfTone + HALFTONE_TO_MIDI;
-      if (pitches.includes(midi)) continue;
+      if (voiced.some((v) => v.midi === midi)) continue;
 
-      // Staff 0 is the treble stave in a two-stave piano part.
+      // Staff 1 is the treble stave in a two-stave piano part.
       const staffId = note.ParentStaff?.Id ?? note.ParentStaffEntry?.ParentStaff?.Id ?? 1;
-      pitches.push(midi);
-      hands.push(staffId <= 1 ? 'right' : 'left');
+      voiced.push({ midi, hand: staffId <= 1 ? 'right' : 'left' });
       expectedPitches.add(midi);
     }
+
+    voiced.sort((a, b) => a.midi - b.midi);
+    const pitches = voiced.map((v) => v.midi);
+    const hands = voiced.map((v) => v.hand);
 
     // RealValue counts whole notes; ×4 converts to quarter-note beats.
     const beat = cursor.Iterator.currentTimeStamp.RealValue * 4;
 
     steps.push({
       index: steps.length,
-      pitches: pitches.sort((a, b) => a - b),
+      pitches,
       hands,
       beat,
       duration: 0,
@@ -116,3 +120,36 @@ export function buildTimeline(osmd: OpenSheetMusicDisplay, tempo: number): Score
 
 /** Steps a learner actually has to play — rests are skipped by the matcher. */
 export const playableSteps = (t: ScoreTimeline) => t.steps.filter((s) => !s.isRest);
+
+export type HandMode = 'right' | 'left' | 'both';
+
+/**
+ * Narrow a timeline to one hand.
+ *
+ * Learning a piece hands-separately then putting them together is how piano is
+ * taught, and it's why practice would otherwise stall: Ode to Joy opens on a
+ * C3+E4 chord, so a right-hand-only run waits forever for a left-hand note that
+ * is never coming. The visual score is unchanged — she still reads both staves,
+ * only the grading narrows.
+ */
+export function forHand(timeline: ScoreTimeline, hand: HandMode): ScoreTimeline {
+  if (hand === 'both') return timeline;
+
+  const steps = timeline.steps.map((s) => {
+    const pitches: number[] = [];
+    const hands: typeof s.hands = [];
+    s.pitches.forEach((p, i) => {
+      if (s.hands[i] === hand) {
+        pitches.push(p);
+        hands.push(s.hands[i]);
+      }
+    });
+    return { ...s, pitches, hands, isRest: pitches.length === 0 };
+  });
+
+  return {
+    ...timeline,
+    steps,
+    expectedPitches: new Set(steps.flatMap((s) => s.pitches)),
+  };
+}

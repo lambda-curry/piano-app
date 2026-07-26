@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Listener } from '../engine/listener';
 import { Matcher, type Mode, type StepResult } from '../engine/matcher';
 import { recordSession } from '../progress/store';
-import type { ScoreTimeline } from '../score/model';
+import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PieceSource } from '../score/musicxml';
 import { midiToName } from '../audio/lite';
 import { SheetMusic, CURSOR_STYLES, type CursorStyle, type SheetLayout } from './SheetMusic';
@@ -12,6 +12,7 @@ const LAYOUT_KEY = 'piano-app.layout';
 const ZOOM_KEY = 'piano-app.zoom';
 const NAMES_KEY = 'piano-app.noteNames';
 const CURSOR_KEY = 'piano-app.cursor';
+const HAND_KEY = 'piano-app.hand';
 /** Relative to the auto-fitted baseline, so 1 means "whatever fits this screen". */
 const ZOOM_STEPS = [0.7, 0.85, 1, 1.2, 1.45];
 
@@ -40,6 +41,11 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const [showNames, setShowNames] = useState(() => localStorage.getItem(NAMES_KEY) === '1');
   const [cursorStyle, setCursorStyle] = useState<CursorStyle>(
     () => (localStorage.getItem(CURSOR_KEY) as CursorStyle) ?? 'spotlight',
+  );
+  // Defaults to right hand: that's how a new piece is normally approached, and
+  // requiring both hands from the first note is what silently stalls practice.
+  const [hand, setHand] = useState<HandMode>(
+    () => (localStorage.getItem(HAND_KEY) as HandMode) ?? 'right',
   );
 
   const [timeline, setTimeline] = useState<ScoreTimeline | null>(null);
@@ -135,14 +141,20 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
   const makeMatcher = useCallback(
     (t: ScoreTimeline) => {
+      const scoped = forHand(t, hand);
       const m = new Matcher(
-        t.steps.map((s) => ({ index: s.index, pitches: s.pitches, beat: s.beat, duration: s.duration })),
+        scoped.steps.map((s) => ({
+          index: s.index,
+          pitches: s.pitches,
+          beat: s.beat,
+          duration: s.duration,
+        })),
         { mode, tempo: piece.tempo },
       );
       m.start(performance.now());
       return m;
     },
-    [mode, piece.tempo],
+    [mode, piece.tempo, hand],
   );
 
   const runLoop = useCallback(() => {
@@ -342,6 +354,21 @@ export function PracticeScreen({ piece, onExit }: Props) {
             <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')}>
               Keep tempo
             </button>
+          </div>
+
+          <div className="seg">
+            {(['right', 'left', 'both'] as HandMode[]).map((h) => (
+              <button
+                key={h}
+                className={hand === h ? 'on' : ''}
+                onClick={() => {
+                  setHand(h);
+                  localStorage.setItem(HAND_KEY, h);
+                }}
+              >
+                {h === 'right' ? 'Right hand' : h === 'left' ? 'Left hand' : 'Both hands'}
+              </button>
+            ))}
           </div>
 
           <div className="cursor-pick">

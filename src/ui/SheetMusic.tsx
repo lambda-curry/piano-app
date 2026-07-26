@@ -63,44 +63,10 @@ const CURRENT_COLOUR = '#1f7ae0';
 const PLAYED_COLOUR = '#a8b2bd';
 
 /**
- * Animated horizontal scroll, hand-rolled on rAF.
- *
- * Neither `scrollTo({behavior:'smooth'})` nor CSS `scroll-behavior` is usable
- * here: both route through an animation path that silently does nothing in some
- * engines, so the scroll never happens at all. Owning the animation also means a
- * new target mid-flight retargets smoothly instead of restarting, which matters
- * when notes arrive faster than the animation completes.
+ * Time constant for the scroll follower. Smaller feels tighter but twitchier;
+ * ~190ms tracks a moving target without visible lag or overshoot.
  */
-const glideState = new WeakMap<HTMLElement, { raf: number; to: number }>();
-
-function glide(box: HTMLElement, to: number, duration = 260): void {
-  const existing = glideState.get(box);
-  if (existing) {
-    if (Math.abs(existing.to - to) < 1) return;
-    cancelAnimationFrame(existing.raf);
-  }
-
-  const from = box.scrollLeft;
-  const delta = to - from;
-  if (Math.abs(delta) < 1) return;
-
-  const start = performance.now();
-
-  const step = (now: number) => {
-    const t = Math.min(1, (now - start) / duration);
-    // easeOutCubic: quick to respond, settles without overshoot.
-    const eased = 1 - Math.pow(1 - t, 3);
-    box.scrollLeft = from + delta * eased;
-
-    if (t < 1) {
-      glideState.set(box, { raf: requestAnimationFrame(step), to });
-    } else {
-      glideState.delete(box);
-    }
-  };
-
-  glideState.set(box, { raf: requestAnimationFrame(step), to });
-}
+const FOLLOW_TAU_MS = 190;
 
 export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onReady, onError }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -108,7 +74,78 @@ export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onRea
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const stepRef = useRef(0);
   const currentEls = useRef<SVGGElement[]>([]);
+  const targetX = useRef(0);
+  const rafId = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
+
+  /**
+   * Continuous scroll follower.
+   *
+   * Animating to a fresh target on every note makes the score lurch: each note
+   * restarts an animation, so motion is a series of discrete hops. Instead the
+   * viewport continuously chases a target that moves as she plays. Speed then
+   * falls out of her tempo for free — play faster and the target runs ahead so
+   * the scroll accelerates; pause and it coasts to a stop — without ever
+   * estimating a BPM.
+   */
+  const follow = useCallback(() => {
+    if (rafId.current !== null) return;
+    let last = performance.now();
+
+    /**
+     * rAF is the right clock — vsync-aligned and it idles with the tab — but it
+     * is silently suppressed in some contexts, and a scroll that simply never
+     * moves is a much worse failure than a slightly less smooth one. So each
+     * frame is requested from rAF with a timer as a watchdog, whichever arrives
+     * first winning.
+     */
+    const schedule = (fn: (t: number) => void) => {
+      let done = false;
+      const run = (t: number) => {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        cancelAnimationFrame(raf);
+        fn(t);
+      };
+      const raf = requestAnimationFrame(run);
+      const timer = window.setTimeout(() => run(performance.now()), 40);
+      rafId.current = raf;
+    };
+
+    const tick = (now: number) => {
+      const box = scroller.current;
+      // Clamp dt so a backgrounded tab doesn't resume with one huge jump.
+      const dt = Math.min(64, Math.max(1, now - last));
+      last = now;
+
+      if (!box) {
+        rafId.current = null;
+        return;
+      }
+
+      const diff = targetX.current - box.scrollLeft;
+      if (Math.abs(diff) < 0.5) {
+        box.scrollLeft = targetX.current;
+        rafId.current = null; // Settled: stop burning frames until it moves again.
+        return;
+      }
+
+      // Exponential approach, framed in dt so it behaves the same at any refresh rate.
+      box.scrollLeft += diff * (1 - Math.exp(-dt / FOLLOW_TAU_MS));
+      schedule(tick);
+    };
+
+    schedule(tick);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (rafId.current !== null) cancelAnimationFrame(rafId.current);
+      rafId.current = null;
+    },
+    [],
+  );
 
   /**
    * Paint state onto the notes themselves.
@@ -315,10 +352,10 @@ export function SheetMusic({ piece, layout, zoom, cursorStyle, cursorStep, onRea
     const box = scroller.current;
     const marker = cursor.cursorElement;
     if (layout === 'scroll' && box && marker) {
-      const target = marker.offsetLeft - box.clientWidth * LEAD_FRACTION;
-      glide(box, Math.max(0, target));
+      targetX.current = Math.max(0, marker.offsetLeft - box.clientWidth * LEAD_FRACTION);
+      follow();
     }
-  }, [cursorStep, loading, layout, paintNotes]);
+  }, [cursorStep, loading, layout, paintNotes, follow]);
 
   return (
     <div className={`sheet sheet-${layout} cur-${cursorStyle}`} ref={scroller}>
