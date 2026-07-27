@@ -30,6 +30,13 @@
  * `text-md` resolves --text-md per element, so redeclaring it on a propped
  * screen scales everything inside without touching a single utility.
  */
+/* Wider than it is tall — the reading posture, not a device size.
+ *
+ * Keyed on aspect ratio rather than a pixel width because it holds across phone
+ * sizes, tablets and split-screen, where a fixed breakpoint silently stops
+ * matching. Named rather than inlined so the rule lives in one place. */
+@custom-variant landscape (@media (min-aspect-ratio: 4/3));
+
 @theme inline {
   --color-room: var(--room);
   --color-room-raised: var(--room-raised);

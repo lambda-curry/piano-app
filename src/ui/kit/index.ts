@@ -6,3 +6,4 @@ export { Section } from './Section';
 export { Screen } from './Screen';
 export { Stat } from './Stat';
 export { Meter } from './Meter';
+export { Panel } from './Panel';

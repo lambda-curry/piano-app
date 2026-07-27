@@ -5,6 +5,7 @@ import { load, recordSession } from '../progress/store';
 import { addToShelf } from '../progress/shelf';
 import { nextRung, rhythmScore, rungLabel, rungTempo, TEMPO_RUNGS } from '../progress/scoring';
 import { weakestWindow } from '../progress/drill';
+import { Button, cx, Meter, Panel, Segmented } from './kit';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
@@ -425,7 +426,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
   return (
     // Propped on a music desk at ~70cm rather than held at ~35cm, so everything
     // here needs roughly twice the size to subtend the same angle at the eye.
-    <div data-distance="propped" className={`practice ${playing ? 'is-playing' : ''}`}>
+    <div
+      data-distance="propped"
+      className={cx('flex h-full flex-col landscape:flex-row', playing && 'is-playing')}
+    >
       {/* Full-bleed music. During play the chrome floats above it, so revealing
           controls never reflows the score. */}
       <div className="stage" onPointerDown={playing ? revealChrome : undefined}>
@@ -514,82 +518,89 @@ export function PracticeScreen({ piece, onExit }: Props) {
       {error && <div className="alert">{error}</div>}
 
       {phase === 'setup' && (
-        <div className="panel">
+        <Panel>
           {/* Repeated here, not just at import: this is the moment the caveat
               actually bites, and an unexplained stall is the failure this app
               works hardest to avoid. */}
           {piece.warnings.length > 0 && (
-            <p className="caveats">
+            <p className="font-title text-xs leading-normal text-worked">
               {piece.warnings.map((w) => `${w.feature}: ${w.effect}`).join(' · ')}
             </p>
           )}
-          <div className="rail-head">
-            <strong>{piece.title}</strong>
-            <button className="ghost" onClick={onExit}>
+          <div className="mb-0.5 flex items-center justify-between gap-2">
+            <strong className="truncate font-title text-sm text-ink">{piece.title}</strong>
+            <Button size="sm" variant="quiet" onClick={onExit}>
               Library
-            </button>
+            </Button>
           </div>
 
-          <div className="seg">
-            <button className={mode === 'wait' ? 'on' : ''} onClick={() => setMode('wait')}>
-              Wait for me
-            </button>
-            <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')}>
-              Keep tempo
-            </button>
-          </div>
+          <Segmented
+            label="Mode"
+            className="landscape:flex-col"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'wait' as Mode, label: 'Wait for me' },
+              { value: 'tempo' as Mode, label: 'Keep tempo' },
+            ]}
+          />
 
           {/* Only offered when part of the piece is genuinely worse than the
               rest — otherwise the honest advice is to play the whole thing. */}
           {roughPatch && (
-            <div className="seg">
-              <button className={drilling ? '' : 'on'} onClick={() => setDrilling(false)}>
-                Whole piece
-              </button>
-              <button className={drilling ? 'on' : ''} onClick={() => setDrilling(true)}>
-                Rough patch
-              </button>
-            </div>
+            <Segmented
+              label="What to practise"
+              className="landscape:flex-col"
+              value={drilling ? 'patch' : 'whole'}
+              onChange={(v) => setDrilling(v === 'patch')}
+              options={[
+                { value: 'whole', label: 'Whole piece' },
+                { value: 'patch', label: 'Rough patch' },
+              ]}
+            />
           )}
 
-          <div className="tempo-row">
-            <span className="tempo-label">Practising at</span>
-            <div className="seg">
-              {TEMPO_RUNGS.map((_, i) => (
-                <button
-                  key={i}
-                  className={rung === i ? 'on' : ''}
-                  onClick={() => setRung(i)}
-                  title={rungLabel(piece.tempo, i)}
-                >
-                  {/* Bare numbers: four of these share one row in a narrow
-                      rail, and both "up to speed" and a ♩ glyph on each push it
-                      past the edge. The label above already says what they are. */}
-                  {rungTempo(piece.tempo, i)}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-col gap-1">
+            <span className="font-label text-2xs uppercase tracking-caps text-ink-muted">
+              Practising at (♩)
+            </span>
+            {/* Stays horizontal where the other pickers stack: four rungs in a
+                column push Start off the bottom of a landscape phone, and bare
+                numbers fit where "up to speed" and a ♩ on each would not. */}
+            <Segmented
+              label="Practice tempo"
+              value={rung}
+              onChange={setRung}
+              options={TEMPO_RUNGS.map((_, i) => ({
+                value: i,
+                label: String(rungTempo(piece.tempo, i)),
+                title: rungLabel(piece.tempo, i),
+              }))}
+            />
           </div>
 
-          <div className="seg">
-            {(['right', 'left', 'both'] as HandMode[]).map((h) => (
-              <button
-                key={h}
-                className={hand === h ? 'on' : ''}
-                onClick={() => {
-                  setHand(h);
-                  localStorage.setItem(HAND_KEY, h);
-                }}
-              >
-                {h === 'right' ? 'Right hand' : h === 'left' ? 'Left hand' : 'Both hands'}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Hands"
+            className="landscape:flex-col"
+            value={hand}
+            onChange={(h) => {
+              setHand(h);
+              localStorage.setItem(HAND_KEY, h);
+            }}
+            options={[
+              { value: 'right' as HandMode, label: 'Right hand' },
+              { value: 'left' as HandMode, label: 'Left hand' },
+              { value: 'both' as HandMode, label: 'Both hands' },
+            ]}
+          />
 
           {/* Appearance is a set-once preference, so it stays folded away —
               on a landscape phone the rail is only ~390px tall and every
               always-visible control pushes Start off the screen. */}
-          <button className="disclosure" onClick={() => setShowDisplay((v) => !v)}>
+          <button
+            className="cursor-pointer text-left font-label text-2xs uppercase tracking-caps text-ink-muted hover:text-ink"
+            onClick={() => setShowDisplay((v) => !v)}
+          >
             Display {showDisplay ? '▾' : '▸'}
           </button>
 
@@ -649,25 +660,25 @@ export function PracticeScreen({ piece, onExit }: Props) {
               </button>
             </div>
           )}
-          {recordNote && <p className="hint">{recordNote}</p>}
+          {recordNote && <p className="font-title text-xs text-ink-muted">{recordNote}</p>}
 
-          <button className="primary" onClick={begin} disabled={!timeline}>
+          <Button variant="primary" onClick={begin} disabled={!timeline}>
             {timeline ? 'Start' : 'Loading…'}
-          </button>
-        </div>
+          </Button>
+        </Panel>
       )}
 
       {phase === 'arming' && (
-        <div className="panel">
-          <p className="hint">Starting microphone…</p>
-          <div className="meter">
-            <div style={{ width: `${Math.min(100, level * 400)}%` }} />
-          </div>
-        </div>
+        <Panel>
+          <p className="font-title text-sm text-ink-muted">Starting microphone…</p>
+          {/* A live level bar, not a spinner: it answers the question actually
+              being asked, which is whether the mic can hear the room at all. */}
+          <Meter value={Math.min(1, level * 4)} />
+        </Panel>
       )}
 
       {phase === 'done' && (
-        <div className="panel">
+        <Panel>
           {/* Two separate facts, because one alone misleads: stopping after two
               clean notes is 100% accurate and 7% of the piece, and reporting
               only the first reads as "mastered". */}
@@ -691,13 +702,18 @@ export function PracticeScreen({ piece, onExit }: Props) {
             </div>
           )}
           {(fumbled > 0 || corrected > 0) && (
-            <div className="tally">
-              {fumbled > 0 && <span className="tally-wrong">{fumbled} fumbled</span>}
-              {corrected > 0 && <span className="tally-corrected">{corrected} fixed</span>}
-              {missed > 0 && <span className="tally-missed">{missed} missed</span>}
+            <div className="flex flex-wrap gap-3 font-label text-xs tracking-wide">
+              {fumbled > 0 && <span className="text-fumbled">{fumbled} fumbled</span>}
+              {corrected > 0 && <span className="text-worked">{corrected} fixed</span>}
+              {missed > 0 && <span className="text-ink-faint">{missed} missed</span>}
             </div>
           )}
-          <div className={reachedEnd ? 'hint good-text' : 'hint'}>
+          <div
+            className={cx(
+              'font-title text-sm leading-normal',
+              reachedEnd ? 'text-positive' : 'text-ink-muted',
+            )}
+          >
             {reachedEnd
               ? `Played the whole piece — all ${totalNotes} notes`
               : `Stopped at note ${results.length} of ${totalNotes}`}
@@ -706,19 +722,24 @@ export function PracticeScreen({ piece, onExit }: Props) {
               recording's outcome was previously reported to a screen that had
               already been replaced. */}
           {recordNote && (
-            <p className={recordNote.startsWith('Saved') ? 'hint good-text' : 'hint'}>
+            <p
+              className={cx(
+                'font-title text-xs',
+                recordNote.startsWith('Saved') ? 'text-positive' : 'text-ink-muted',
+              )}
+            >
               {recordNote}
             </p>
           )}
-          <div className="row-2">
-            <button className="primary" onClick={() => setPhase('setup')}>
+          <div className="flex gap-2">
+            <Button className="flex-1" variant="primary" onClick={() => setPhase('setup')}>
               Again
-            </button>
-            <button className="ghost" onClick={onExit}>
+            </Button>
+            <Button className="flex-1" onClick={onExit}>
               Library
-            </button>
+            </Button>
           </div>
-        </div>
+        </Panel>
       )}
     </div>
   );
