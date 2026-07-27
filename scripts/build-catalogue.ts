@@ -70,6 +70,7 @@ const sourced = SOURCED.map((entry) => {
     url: `catalogue/${entry.id}.musicxml`,
     // Kept so provenance stays checkable after the file is ours.
     source: entry.sourcePage,
+    credit: entry.credit,
     bytes: xml.length,
   };
 });

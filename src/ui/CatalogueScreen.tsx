@@ -22,8 +22,9 @@ interface CatalogueItem {
   license: string;
   blurb: string;
   url: string;
-  /** Present when the score is someone else's transcription, fetched from them. */
+  /** Present when the score is someone else's transcription. */
   source?: string;
+  credit?: { lived?: string; edition: string; editionUrl: string };
 }
 
 interface Props {
@@ -119,6 +120,9 @@ export function CatalogueScreen({ onAdded, onClose }: Props) {
                   <span className="font-title text-md font-medium text-ink">{p.title}</span>
                   <span className="font-label text-xs tracking-wide text-ink-muted">
                     {p.composer}
+                    {p.credit?.lived && (
+                      <span className="text-ink-faint">{` · ${p.credit.lived}`}</span>
+                    )}
                   </span>
                   {/* The blurb is why you would pick this one, so it earns a line
                       here where the library's rows would not spare it. */}
@@ -128,14 +132,14 @@ export function CatalogueScreen({ onAdded, onClose }: Props) {
                   {/* Someone else engraved this one. Say so, and say where from,
                       because a claim that a score is free to pass on is only
                       worth anything if it can be checked. */}
-                  {p.source && (
+                  {p.credit && (
                     <a
-                      href={p.source}
+                      href={p.credit.editionUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="font-label text-2xs tracking-wide text-ink-faint underline decoration-dotted underline-offset-2 hover:text-ink-muted"
                     >
-                      {p.license} · source
+                      {p.credit.edition} · {p.license}
                     </a>
                   )}
                 </div>

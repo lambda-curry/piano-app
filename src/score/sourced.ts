@@ -20,6 +20,20 @@
 // are the ones with the most original authorship in them, so they are the
 // hardest to include, not the easiest.
 
+/** Who made it, so credit and licence travel with the piece. */
+export interface Credit {
+  /** Composer's dates, so a period is placeable without a musicology lesson. */
+  lived?: string;
+  /**
+   * Who produced this particular engraving.
+   *
+   * Beyond the licence question, whoever typeset it did real work, and naming
+   * them is also what makes the licence checkable.
+   */
+  edition: string;
+  editionUrl: string;
+}
+
 export interface SourcedScore {
   id: string;
   title: string;
@@ -33,9 +47,18 @@ export interface SourcedScore {
   sourceUrl: string;
   /** Where the transcription came from, so provenance can be checked. */
   sourcePage: string;
+  credit: Credit;
 }
 
 const MUSETRAINER = 'https://raw.githubusercontent.com/musetrainer/library/master/scores';
+const MUTOPIA = 'https://www.mutopiaproject.org/ftp/ClementiM/O36/sonatina-1';
+
+/** Everything from one Mutopia edition shares its typesetter and licence. */
+const RUDE: Credit = {
+  lived: '1752–1832',
+  edition: 'Typeset by Brian D. Rude for the Mutopia Project',
+  editionUrl: 'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=210',
+};
 
 export const SOURCED: SourcedScore[] = [
   {
@@ -49,6 +72,11 @@ export const SOURCED: SourcedScore[] = [
     license: 'Public domain (as stated in the file)',
     sourceUrl: `${MUSETRAINER}/Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.mxl`,
     sourcePage: 'https://musetrainer.github.io/library/',
+    credit: {
+      lived: '1810–1849',
+      edition: 'MuseScore transcription, marked public domain',
+      editionUrl: 'https://musetrainer.github.io/library/',
+    },
   },
   {
     id: 'joplin-entertainer',
@@ -61,5 +89,50 @@ export const SOURCED: SourcedScore[] = [
     license: 'Public domain (as stated in the file)',
     sourceUrl: `${MUSETRAINER}/The_Entertainer_-_Scott_Joplin_-_1902.mxl`,
     sourcePage: 'https://musetrainer.github.io/library/',
+    credit: {
+      lived: '1868–1917',
+      edition: 'MuseScore transcription, marked public domain',
+      editionUrl: 'https://musetrainer.github.io/library/',
+    },
+  },
+
+  // Clementi's Op. 36 is the sonatina every method book arrives at, and the
+  // second movement is the piece this catalogue was most missing: slow enough to
+  // read, with both hands genuinely working.
+  {
+    id: 'clementi-op36-no1-i',
+    title: 'Sonatina Op. 36 No. 1 — I. Spiritoso',
+    composer: 'Clementi',
+    level: 4,
+    tempo: 108,
+    blurb: 'Brisk, and the left hand never stops moving. The hardest of the three.',
+    license: 'Public domain — placed there by the typesetter',
+    sourceUrl: `${MUTOPIA}/sonatina-1.mid`,
+    sourcePage: 'https://www.mutopiaproject.org/',
+    credit: RUDE,
+  },
+  {
+    id: 'clementi-op36-no1-ii',
+    title: 'Sonatina Op. 36 No. 1 — II. Andante',
+    composer: 'Clementi',
+    level: 3,
+    tempo: 66,
+    blurb: 'Slow and singing, in F. A good first piece with both hands really playing.',
+    license: 'Public domain — placed there by the typesetter',
+    sourceUrl: `${MUTOPIA}/sonatina-1-1.mid`,
+    sourcePage: 'https://www.mutopiaproject.org/',
+    credit: RUDE,
+  },
+  {
+    id: 'clementi-op36-no1-iii',
+    title: 'Sonatina Op. 36 No. 1 — III. Vivace',
+    composer: 'Clementi',
+    level: 4,
+    tempo: 112,
+    blurb: 'Short bars in 3/8 that go quickly — more about keeping place than reach.',
+    license: 'Public domain — placed there by the typesetter',
+    sourceUrl: `${MUTOPIA}/sonatina-1-2.mid`,
+    sourcePage: 'https://www.mutopiaproject.org/',
+    credit: RUDE,
   },
 ];
