@@ -265,6 +265,13 @@ export function usePracticeSession({
 
   const begin = useCallback(async () => {
     if (!timeline) return;
+
+    // Playback drives the cursor on its own timers. Left running into a
+    // practice run they keep moving it, so the score advances without anyone
+    // playing — which reads exactly like wait mode being broken.
+    playback.current.stop();
+    setListening(false);
+
     setError(null);
     setResults([]);
     setCursorStep(0);
