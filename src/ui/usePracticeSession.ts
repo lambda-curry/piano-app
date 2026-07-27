@@ -18,6 +18,7 @@ import { weakestWindow } from '../progress/drill';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { SessionRecorder } from '../audio/recorder';
+import { Playback } from '../audio/playback';
 
 export type Phase = 'setup' | 'arming' | 'countdown' | 'playing' | 'done';
 
@@ -63,12 +64,14 @@ export function usePracticeSession({
   const [recordNote, setRecordNote] = useState<string | null>(null);
   /** Per-step outcome, so the score can show what happened where. */
   const [outcomes, setOutcomes] = useState<Map<number, StepOutcome>>(new Map());
+  const [listening, setListening] = useState(false);
 
   const listener = useRef<Listener | null>(null);
   const matcher = useRef<Matcher | null>(null);
   const tickTimer = useRef<number | null>(null);
   const timelineLen = useRef(0);
   const recorder = useRef(new SessionRecorder());
+  const playback = useRef(new Playback());
   const recordTicker = useRef<number | null>(null);
   const gateWasOpen = useRef(false);
 
@@ -358,6 +361,34 @@ export function usePracticeSession({
     setOutcomes(new Map());
   }, []);
 
+  /**
+   * Play the piece so it can be heard before it is attempted.
+   *
+   * Scoped to the chosen hand, because hearing the part you are about to play is
+   * the useful version — the other hand is context you have not learned yet.
+   */
+  const listen = useCallback(() => {
+    if (!timeline) return;
+    if (playback.current.playing) {
+      playback.current.stop();
+      setListening(false);
+      return;
+    }
+
+    setListening(true);
+    playback.current.play(
+      forHand(timeline, hand).steps.filter((s) => s.pitches.length),
+      tempo,
+      setCursorStep,
+      0,
+    );
+    // The class stops itself at the end; this mirrors that back into the UI.
+    window.setTimeout(() => setListening(playback.current.playing), 100);
+  }, [timeline, hand, tempo]);
+
+  // Never leave the room ringing after the screen is gone.
+  useEffect(() => () => playback.current.stop(), []);
+
   const onTimelineReady = useCallback((t: ScoreTimeline) => {
     setTimeline(t);
     timelineLen.current = t.steps.length;
@@ -383,6 +414,8 @@ export function usePracticeSession({
     recordNote,
     setRecordNote,
     matcher,
+    listen,
+    listening,
     begin,
     restart,
     stop,

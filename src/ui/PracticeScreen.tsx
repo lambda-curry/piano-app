@@ -85,6 +85,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
     recordNote,
     setRecordNote,
     matcher,
+    listen,
+    listening,
     begin,
     restart,
     stop,
@@ -154,7 +156,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
           zoom={zoom}
           cursorStyle={cursorStyle}
           outcomes={outcomes}
-          cursorStep={phase === 'setup' ? 0 : cursorStep}
+          // Parked at the start while setting up, except while listening —
+          // hearing the piece is only half of it if you cannot see where the
+          // sound is on the page.
+          cursorStep={phase === 'setup' && !listening ? 0 : cursorStep}
           onReady={(t) => {
             onTimelineReady(t);
 
@@ -397,6 +402,13 @@ export function PracticeScreen({ piece, onExit }: Props) {
             </div>
           )}
           {recordNote && <p className="font-title text-xs text-ink-muted">{recordNote}</p>}
+
+          {/* Before playing it, hear it. Half of choosing what to learn is
+              knowing how it goes, and mid-practice the same button answers
+              "is that what this is supposed to sound like?". */}
+          <Button onClick={listen} disabled={!timeline}>
+            {listening ? '■ Stop' : '▶ Listen'}
+          </Button>
 
           <Button variant="primary" onClick={begin} disabled={!timeline}>
             {timeline ? 'Start' : 'Loading…'}
