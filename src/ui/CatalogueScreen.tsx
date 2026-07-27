@@ -22,6 +22,8 @@ interface CatalogueItem {
   license: string;
   blurb: string;
   url: string;
+  /** Present when the score is someone else's transcription, fetched from them. */
+  source?: string;
 }
 
 interface Props {
@@ -123,6 +125,19 @@ export function CatalogueScreen({ onAdded, onClose }: Props) {
                   <span className="font-title text-sm leading-normal text-ink-faint">
                     {p.blurb}
                   </span>
+                  {/* Someone else engraved this one. Say so, and say where from,
+                      because a claim that a score is free to pass on is only
+                      worth anything if it can be checked. */}
+                  {p.source && (
+                    <a
+                      href={p.source}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-label text-2xs tracking-wide text-ink-faint underline decoration-dotted underline-offset-2 hover:text-ink-muted"
+                    >
+                      {p.license} · source
+                    </a>
+                  )}
                 </div>
                 <Button
                   size="sm"

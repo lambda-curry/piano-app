@@ -110,6 +110,30 @@
       "blurb": "A confident, swinging tune built from one repeating figure.",
       "url": "catalogue/oh-when-the-saints.musicxml",
       "bytes": 5318
+    },
+    {
+      "id": "chopin-prelude-op28-no4",
+      "title": "Prélude in E minor, Op. 28 No. 4",
+      "composer": "Chopin",
+      "level": 4,
+      "tempo": 60,
+      "license": "Public domain (as stated in the file)",
+      "blurb": "Slow, and every bar is a small change in the left hand — reading it is mostly reading chords.",
+      "url": "catalogue/chopin-prelude-op28-no4.musicxml",
+      "source": "https://musetrainer.github.io/library/",
+      "bytes": 242365
+    },
+    {
+      "id": "joplin-entertainer",
+      "title": "The Entertainer",
+      "composer": "Scott Joplin",
+      "level": 4,
+      "tempo": 88,
+      "license": "Public domain (as stated in the file)",
+      "blurb": "The 1902 original, not a simplified version. Long, and worth taking a section at a time.",
+      "url": "catalogue/joplin-entertainer.musicxml",
+      "source": "https://musetrainer.github.io/library/",
+      "bytes": 646415
     }
   ]
 }

@@ -24,7 +24,8 @@
     "serve": "PREVIEW_HTTP=1 vite preview --port 5274 --host",
     "build:catalogue": "vite-node scripts/build-catalogue.ts",
     "lint:types": "oxlint --type-aware",
-    "test:browser": "vitest run --project browser"
+    "test:browser": "vitest run --project browser",
+    "fetch:scores": "vite-node scripts/fetch-sourced.ts"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

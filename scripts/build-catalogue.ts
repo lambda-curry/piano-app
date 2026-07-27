@@ -13,9 +13,10 @@
 // entries carry a licence, and adding a price later changes the data, not the
 // mechanism.
 
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CATALOGUE } from '../src/score/catalogue';
+import { SOURCED } from '../src/score/sourced';
 import { toMusicXML } from '../src/score/musicxml';
 
 const OUT = resolve(process.cwd(), 'public/catalogue');
@@ -49,8 +50,35 @@ const index = CATALOGUE.map((entry) => {
   };
 });
 
-writeFileSync(resolve(OUT, 'index.json'), JSON.stringify({ version: 1, pieces: index }, null, 2));
+// Curated transcriptions someone else engraved, vendored by
+// scripts/fetch-sourced.ts. Served from here like everything else — they were
+// checked for a public-domain declaration when they were fetched, and copying is
+// what that declaration permits. They skip the compile step because they are
+// already MusicXML; the app inspects them on add, the same as an imported file.
+const sourced = SOURCED.map((entry) => {
+  const xml = readFileSync(resolve('src/score/vendor', `${entry.id}.musicxml`), 'utf8');
+  writeFileSync(resolve(OUT, `${entry.id}.musicxml`), xml);
 
-const bytes = index.reduce((n, p) => n + p.bytes, 0);
-console.log(`catalogue: ${index.length} pieces, ${(bytes / 1024).toFixed(0)}KB total`);
-for (const p of index) console.log(`  L${p.level}  ${p.title}`);
+  return {
+    id: entry.id,
+    title: entry.title,
+    composer: entry.composer,
+    level: entry.level,
+    tempo: entry.tempo,
+    license: entry.license,
+    blurb: entry.blurb,
+    url: `catalogue/${entry.id}.musicxml`,
+    // Kept so provenance stays checkable after the file is ours.
+    source: entry.sourcePage,
+    bytes: xml.length,
+  };
+});
+
+const pieces = [...index, ...sourced];
+writeFileSync(resolve(OUT, 'index.json'), JSON.stringify({ version: 1, pieces }, null, 2));
+
+const bytes = pieces.reduce((n, p) => n + p.bytes, 0);
+console.log(
+  `catalogue: ${index.length} authored + ${sourced.length} sourced, ${(bytes / 1024).toFixed(0)}KB`,
+);
+for (const p of pieces) console.log(`  L${p.level}  ${p.title}`);
