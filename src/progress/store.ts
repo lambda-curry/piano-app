@@ -41,6 +41,15 @@ export interface PieceStat {
   furthestNotes: number;
   /** Notes in the piece, so `furthestNotes` can be read as a fraction. */
   totalNotes: number;
+  /**
+   * Fumbles left standing in the most recent attempt.
+   *
+   * The shelf needs a sense of *how* the last run went, not only how far it
+   * got — a full-looking progress bar otherwise reads as mastery when it only
+   * means the end was reached. Corrected notes are excluded: going back and
+   * fixing something is the opposite of a problem.
+   */
+  lastFumbles: number;
 }
 
 export interface ProgressData {
@@ -131,9 +140,11 @@ export function recordSession(pieceId: string, results: StepResult[], totalNotes
     completed: 0,
     furthestNotes: 0,
     totalNotes,
+    lastFumbles: 0,
   });
 
   piece.attempts++;
+  piece.lastFumbles = results.filter((r) => r.outcome === 'wrong').length;
   piece.lastPlayed = Date.now();
   piece.totalNotes = totalNotes || piece.totalNotes;
   piece.furthestNotes = Math.max(piece.furthestNotes, graded);
@@ -205,4 +216,17 @@ export function importBackup(json: string): boolean {
 
 export function reset(): void {
   localStorage.removeItem(KEY);
+}
+
+/**
+ * Clears one piece's history, leaving every other piece untouched.
+ *
+ * Note statistics are deliberately left alone: they are pooled across the whole
+ * repertoire and drive which notes need drilling, so discarding them because one
+ * piece went badly would throw away months of signal about the player's reading.
+ */
+export function resetPiece(pieceId: string): void {
+  const data = load();
+  delete data.pieces[pieceId];
+  save(data);
 }

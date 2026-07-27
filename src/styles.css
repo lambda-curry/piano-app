@@ -1045,3 +1045,11 @@ button {
 .piece-row {
   position: relative;
 }
+
+.when {
+  color: #5f6874;
+}
+
+.fumble-note {
+  color: #b06a5c;
+}

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { removeImported } from '../score/importer';
-import { load } from '../progress/store';
+import { load, resetPiece } from '../progress/store';
+import { timeAgo } from '../progress/when';
 import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
 import { ActionMenu } from './ActionMenu';
 
@@ -58,7 +59,12 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
               <button className="piece" onClick={() => onPick(p)}>
                 <span className="piece-main">
                   <strong>{p.title}</strong>
-                  <span className="piece-sub">{p.composer}</span>
+                  <span className="piece-sub">
+                    {p.composer}
+                    {timeAgo(stat?.lastPlayed) && (
+                      <span className="when">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
+                    )}
+                  </span>
                 </span>
                 <span className="piece-meta">
                   {/* Only a completed run-through earns a percentage. Until
@@ -80,7 +86,6 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
                   shelved
                     ? {
                         label: 'Take off shelf',
-                        destructive: true,
                         onSelect: () => {
                           removeFromShelf(p.id);
                           onChanged();
@@ -93,6 +98,18 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
                           onChanged();
                         },
                       },
+                  ...(stat
+                    ? [
+                        {
+                          label: 'Start this piece over',
+                          destructive: true,
+                          onSelect: () => {
+                            resetPiece(p.id);
+                            onChanged();
+                          },
+                        },
+                      ]
+                    : []),
                 ]}
               />
               </div>

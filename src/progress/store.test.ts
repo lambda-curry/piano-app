@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exportBackup, importBackup, load, recordSession, reset, weakNotes } from './store';
+import { exportBackup, importBackup, load, recordSession, reset, resetPiece, weakNotes } from './store';
 import type { StepResult } from '../engine/matcher';
 
 const result = (
@@ -144,6 +144,43 @@ describe('weak notes', () => {
     // Always correct and played promptly — nothing to work on.
     for (let i = 0; i < 5; i++) recordSession('a', [result([60], 'correct', 150)], 1);
     expect(weakNotes(load()).find((w) => w.pitch === 60)).toBeUndefined();
+  });
+});
+
+describe('per-piece reset', () => {
+  it('clears one piece without touching the others', () => {
+    recordSession('twinkle', [result([60], 'correct')], 1);
+    recordSession('ode', [result([62], 'correct')], 1);
+
+    resetPiece('twinkle');
+    const data = load();
+    expect(data.pieces.twinkle).toBeUndefined();
+    expect(data.pieces.ode).toBeDefined();
+  });
+
+  it('keeps note statistics, which are pooled across the repertoire', () => {
+    // Months of signal about which notes are weak shouldn't be discarded
+    // because one piece went badly.
+    recordSession('twinkle', [result([60], 'wrong')], 1);
+    resetPiece('twinkle');
+    expect(load().notes[60].seen).toBe(1);
+  });
+});
+
+describe('last run', () => {
+  it('records fumbles left standing, not ones that were fixed', () => {
+    recordSession(
+      'a',
+      [result([60], 'wrong'), result([62], 'corrected'), result([64], 'correct')],
+      3,
+    );
+    expect(load().pieces.a.lastFumbles).toBe(1);
+  });
+
+  it('describes the most recent attempt, not the best one', () => {
+    recordSession('a', [result([60], 'correct')], 1);
+    recordSession('a', [result([60], 'wrong')], 1);
+    expect(load().pieces.a.lastFumbles).toBe(1);
   });
 });
 

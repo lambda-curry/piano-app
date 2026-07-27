@@ -8,6 +8,8 @@
 
 import { useMemo } from 'react';
 import { removeFromShelf, shelfItems, shelfProgress } from '../progress/shelf';
+import { resetPiece } from '../progress/store';
+import { timeAgo } from '../progress/when';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { ActionMenu } from './ActionMenu';
 
@@ -82,9 +84,25 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                   <span className="piece-main">
                     <strong>{piece.title}</strong>
                     <span className="piece-sub">
-                      {item.reason === 'wanted' && !item.stat
-                        ? 'Not started'
-                        : `${item.stat?.furthestNotes ?? 0} of ${item.stat?.totalNotes ?? '?'} notes`}
+                      {/* Distance and quality read as separate facts: the bar
+                          fills as the end is reached, which is not the same as
+                          playing it well, and one number cannot carry both. */}
+                      {!item.stat ? (
+                        'Not started'
+                      ) : (
+                        <>
+                          {item.stat.furthestNotes} of {item.stat.totalNotes} notes
+                          {item.stat.lastFumbles > 0 && (
+                            <span className="fumble-note">
+                              {' · '}
+                              {item.stat.lastFumbles} fumbled
+                            </span>
+                          )}
+                          {timeAgo(item.stat.lastPlayed) && (
+                            <span className="when">{` · ${timeAgo(item.stat.lastPlayed)}`}</span>
+                          )}
+                        </>
+                      )}
                     </span>
                     <span className="shelf-bar">
                       <span style={{ width: `${Math.round(done * 100)}%` }} />
@@ -97,6 +115,13 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                 <ActionMenu
                   label={piece.title}
                   actions={[
+                    {
+                      label: 'Start this piece over',
+                      onSelect: () => {
+                        resetPiece(piece.id);
+                        onChanged();
+                      },
+                    },
                     {
                       label: 'Take off shelf',
                       destructive: true,
@@ -121,7 +146,10 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
               <span className="piece-main">
                 <strong>{piece.title}</strong>
                 <span className="piece-sub">
-                  {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}% clean
+                  All {item.stat?.totalNotes} notes · {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}% clean
+                  {timeAgo(item.stat?.lastPlayed) && (
+                    <span className="when">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
+                  )}
                 </span>
               </span>
               <span className="piece-meta good-text">✓</span>
