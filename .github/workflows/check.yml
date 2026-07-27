@@ -13,12 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The runner's own Node, rather than downloading one per run. mini2 is a
+      # persistent machine, so this also means the pnpm store stays warm between
+      # runs and no cache action is needed to restore it.
+      #
+      # The tradeoff: CI now tests against whatever Node mini2 has rather than a
+      # pinned version, so a Node upgrade there lands here without warning.
       - uses: pnpm/action-setup@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
+      - run: node --version && pnpm --version
 
       # The TensorFlow packages pull native build scripts that pnpm blocks by
       # default and that nothing here needs at check time.
