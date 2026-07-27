@@ -50,7 +50,10 @@ export class Playback {
 
     const perBeat = 60 / Math.max(tempo, 1);
     const audible = notes.filter((n) => n.pitches.length && n.beat >= from);
-    if (!audible.length) return void this.stop();
+    if (!audible.length) {
+      this.stop();
+      return;
+    }
 
     const zero = audible[0].beat;
     const startAt = ctx.currentTime + 0.08;
