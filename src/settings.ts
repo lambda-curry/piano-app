@@ -20,6 +20,8 @@ export interface Settings {
   /** Index into the zoom ladder, relative to the auto-fitted baseline. */
   zoomIdx: number;
   showNames: boolean;
+  /** Draw the keyboard under the score. */
+  keyboard: boolean;
   cursor: CursorStyle;
   hand: HandMode;
 }
@@ -32,6 +34,10 @@ const DEFAULTS: Settings = {
   // Off by default: the app exists to teach reading, and a permanent "play E4"
   // readout teaches reading the readout.
   showNames: false,
+  // On by default. The score says which note and not which key, and someone who
+  // needs that answer is exactly the person who won't know to go looking for a
+  // setting that provides it.
+  keyboard: true,
   cursor: 'spotlight',
   // Right hand first — that's how a new piece is normally approached, and
   // demanding both hands from the first note is what silently stalls practice.
@@ -51,6 +57,7 @@ function parse(raw: unknown): Settings {
     layout: oneOf(LAYOUTS, v.layout, DEFAULTS.layout),
     zoomIdx: Number.isInteger(v.zoomIdx) ? (v.zoomIdx as number) : DEFAULTS.zoomIdx,
     showNames: typeof v.showNames === 'boolean' ? v.showNames : DEFAULTS.showNames,
+    keyboard: typeof v.keyboard === 'boolean' ? v.keyboard : DEFAULTS.keyboard,
     cursor: oneOf(CURSORS, v.cursor, DEFAULTS.cursor),
     hand: oneOf(HANDS, v.hand, DEFAULTS.hand),
   };

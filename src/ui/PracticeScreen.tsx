@@ -11,6 +11,7 @@ import { useWakeLock } from './useWakeLock';
 import { SessionRecorder } from '../audio/recorder';
 import { Button, cx, Disclosure, Meter, Panel, Segmented } from './kit';
 import { usePracticeSession } from './usePracticeSession';
+import { Keyboard } from './Keyboard';
 
 /** Relative to the auto-fitted baseline, so 1 means "whatever fits this screen". */
 const ZOOM_STEPS = [0.7, 0.85, 1, 1.2, 1.45];
@@ -62,6 +63,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const showNames = useSetting('showNames');
   const cursorStyle = useSetting('cursor');
   const hand = useSetting('hand');
+  const showKeyboard = useSetting('keyboard');
 
   // Everything from the microphone to a graded result. The screen decides what
   // to practise; the session decides what happened.
@@ -72,6 +74,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
     onTimelineReady,
     cursorStep,
     expected,
+    range,
+    freshNotes,
     progress,
     outcomes,
     results,
@@ -244,6 +248,15 @@ export function PracticeScreen({ piece, onExit }: Props) {
           </>
         )}
 
+        {/* Under the music, not beside it: the answer to "which key" belongs
+            next to the note that asked the question. Hidden while setting up,
+            where there is no current note for it to point at. */}
+        {showKeyboard && range && phase !== 'setup' && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2 pb-2">
+            <Keyboard range={range} expected={expected} fresh={freshNotes} />
+          </div>
+        )}
+
         {phase === 'countdown' && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center bg-paper/85 font-mono text-8xl font-light text-accent">
             {countdown}
@@ -350,6 +363,14 @@ export function PracticeScreen({ piece, onExit }: Props) {
                   </button>
                 ))}
               </div>
+
+              <Button
+                size="sm"
+                variant={showKeyboard ? 'primary' : 'default'}
+                onClick={() => setSetting('keyboard', !showKeyboard)}
+              >
+                Keyboard {showKeyboard ? 'on' : 'off'}
+              </Button>
 
               <div className="flex gap-2">
                 <Button size="sm" className="flex-1" onClick={toggleLayout}>

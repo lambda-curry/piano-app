@@ -1,0 +1,100 @@
+// Where the note is on the actual piano.
+//
+// The score says which note; it does not say which key, and for someone who
+// doesn't yet know the keyboard those are different questions. The gap shows up
+// the moment a piece leaves the five-finger position — Twinkle Twinkle reaches
+// one note past it, and a player who doesn't already know to move their hand
+// gets told "wrong" with no hint of what to do about it.
+//
+// Drawn for the range the piece actually uses rather than a full 88 keys, so on
+// a phone the keys stay wide enough to read at arm's length.
+
+import { cx } from './kit';
+
+/** Semitones within an octave that are black keys. */
+const BLACK = new Set([1, 3, 6, 8, 10]);
+
+const isBlack = (midi: number) => BLACK.has(((midi % 12) + 12) % 12);
+
+/** C, D, E… without the octave number — enough to find the key by. */
+const LETTERS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const letterOf = (midi: number) => LETTERS[((midi % 12) + 12) % 12];
+
+interface Props {
+  /** Lowest and highest note the piece uses. */
+  range: [number, number];
+  /** Notes wanted right now. */
+  expected: number[];
+  /**
+   * Notes the player has not been asked for before in this piece.
+   *
+   * Labelled, where familiar ones are not — a letter on every key is a keyboard
+   * you read instead of learn, which is the opposite of the point.
+   */
+  fresh?: number[];
+  className?: string;
+}
+
+/** Widen to whole octaves so the drawing starts and ends on a C. */
+function octaveBounds([low, high]: [number, number]): [number, number] {
+  const from = Math.floor(low / 12) * 12;
+  const to = Math.ceil((high + 1) / 12) * 12 - 1;
+  return [from, to];
+}
+
+export function Keyboard({ range, expected, fresh = [], className }: Props) {
+  const [from, to] = octaveBounds(range);
+  const keys = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const whites = keys.filter((m) => !isBlack(m));
+
+  const wanted = new Set(expected);
+  const isNew = new Set(fresh);
+  const whiteWidth = 100 / whites.length;
+
+  return (
+    // A fixed height rather than an aspect ratio: the width is whatever the
+    // screen gives, and deriving height from it made a two-octave piece render a
+    // keyboard taller than the music it was explaining.
+    <div className={cx('relative h-20 w-full select-none', className)} aria-hidden>
+      {whites.map((midi, i) => (
+        <div
+          key={midi}
+          className={cx(
+            'absolute top-0 bottom-0 rounded-b-sharp border border-paper-line',
+            wanted.has(midi) ? 'bg-accent' : 'bg-paper',
+          )}
+          style={{ left: `${i * whiteWidth}%`, width: `${whiteWidth}%` }}
+        >
+          {(wanted.has(midi) || isNew.has(midi)) && (
+            <span
+              className={cx(
+                'absolute inset-x-0 bottom-1 text-center font-label text-2xs',
+                wanted.has(midi) ? 'text-accent-ink' : 'text-paper-ink-muted',
+              )}
+            >
+              {letterOf(midi)}
+            </span>
+          )}
+        </div>
+      ))}
+
+      {keys.filter(isBlack).map((midi) => {
+        // Sits between its neighbours: count the white keys below it.
+        const before = whites.filter((w) => w < midi).length;
+        return (
+          <div
+            key={midi}
+            className={cx(
+              'absolute top-0 h-[62%] rounded-b-sharp',
+              wanted.has(midi) ? 'bg-accent' : 'bg-paper-ink',
+            )}
+            style={{
+              left: `${before * whiteWidth - whiteWidth * 0.3}%`,
+              width: `${whiteWidth * 0.6}%`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}

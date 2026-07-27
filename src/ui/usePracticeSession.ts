@@ -396,6 +396,32 @@ export function usePracticeSession({
   // Never leave the room ringing after the screen is gone.
   useEffect(() => () => playback.current.stop(), []);
 
+  /** Lowest and highest note the chosen hand actually plays. */
+  const range = useMemo((): [number, number] | null => {
+    if (!timeline) return null;
+    const pitches = forHand(timeline, hand).steps.flatMap((s) => s.pitches);
+    if (!pitches.length) return null;
+    return [Math.min(...pitches), Math.max(...pitches)];
+  }, [timeline, hand]);
+
+  /**
+   * Notes being met for the first time in this piece.
+   *
+   * A label on every key is a keyboard you read rather than learn, so only the
+   * ones that have not come up before get named — which is also the moment the
+   * hand has to move somewhere new.
+   */
+  const freshNotes = useMemo((): number[] => {
+    if (!timeline) return [];
+    const steps = forHand(timeline, hand).steps.filter((s) => s.pitches.length);
+    const seen = new Set<number>();
+    for (const step of steps) {
+      if (step.index >= cursorStep) break;
+      for (const p of step.pitches) seen.add(p);
+    }
+    return expected.filter((p) => !seen.has(p));
+  }, [timeline, hand, cursorStep, expected]);
+
   const onTimelineReady = useCallback((t: ScoreTimeline) => {
     setTimeline(t);
     timelineLen.current = t.steps.length;
@@ -409,6 +435,8 @@ export function usePracticeSession({
     onTimelineReady,
     cursorStep,
     expected,
+    range,
+    freshNotes,
     progress,
     outcomes,
     results,
