@@ -2,43 +2,26 @@
 //
 // Dev-only, behind ?design=1. A swatch page proves nothing on its own, so every
 // primitive here is shown with the content it will actually carry: real piece
-// titles at their real length, a strip from a piece that is genuinely half
+// titles at their real length, a score for a piece that is genuinely half
 // learned, and the theme switcher live so both themes are checked in one pass
 // rather than one being quietly left to rot.
 
 import { useState } from 'react';
 import { applyTheme, loadTheme, THEMES, type ThemeId } from './theme';
 
-type Mark = 'known' | 'worked' | 'fumbled' | 'unplayed';
+/** How a note is marked on the score itself. */
+const MARKS = [
+  { mark: 'known', label: 'Read on sight' },
+  { mark: 'worked', label: 'Worked out' },
+  { mark: 'fumbled', label: 'Fumbled' },
+  { mark: 'unplayed', label: 'Not yet played' },
+] as const;
 
-const MARKS: { mark: Mark; label: string; note: string }[] = [
-  { mark: 'known', label: 'Known', note: 'Right, first time, promptly' },
-  { mark: 'worked', label: 'Worked out', note: 'Right but slow, or fixed after a fumble' },
-  { mark: 'fumbled', label: 'Fumbled', note: 'Wrong and left standing' },
-  { mark: 'unplayed', label: 'Unplayed', note: 'Never met' },
+const WEAK = [
+  { note: 'F♯4', accuracy: 0.42, aside: 'misses 6 in 10' },
+  { note: 'A5', accuracy: 0.55, aside: 'hesitates 1.4s' },
+  { note: 'E3', accuracy: 0.68, aside: 'hesitates 1.1s' },
 ];
-
-/** Deterministic stand-in for a piece that is roughly half learned. */
-function sampleBars(count: number): Mark[] {
-  const cycle: Mark[] = ['known', 'known', 'worked', 'known', 'fumbled', 'known', 'worked', 'unplayed'];
-  return Array.from({ length: count }, (_, i) =>
-    // The back third of a piece is always the least practised part.
-    i > count * 0.68 ? (i % 5 === 0 ? 'worked' : 'unplayed') : cycle[i % cycle.length],
-  );
-}
-
-function Strip({ bars }: { bars: Mark[] }) {
-  // Below ~5px a bar plus its gap stops being countable, and merging adjacent
-  // bars of the same state into regions reads better than a picket fence.
-  const dense = bars.length > 70;
-  return (
-    <div className={`ds-strip${dense ? ' is-dense' : ''}`}>
-      {bars.map((mark, i) => (
-        <div key={i} className="ds-strip__bar" data-mark={mark} />
-      ))}
-    </div>
-  );
-}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -46,6 +29,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <div className="ds-eyebrow">{title}</div>
       {children}
     </section>
+  );
+}
+
+function Meter({ value }: { value: number }) {
+  return (
+    <div className="ds-meter">
+      <div className="ds-meter__fill" style={{ width: `${Math.round(value * 100)}%` }} />
+    </div>
   );
 }
 
@@ -82,33 +73,31 @@ export function DesignPreview() {
         </div>
       </header>
 
-      <Section title="The four marks">
-        <div className="ds-surface" style={{ padding: 'var(--space-5)', display: 'grid', gap: 'var(--space-4)' }}>
-          {MARKS.map((m) => (
-            <div key={m.mark} className="ds-key">
-              <span className="ds-key__swatch">
-                <span className="ds-key__mark" style={{ background: `var(--mark-${m.mark})` }} />
-              </span>
-              <span style={{ fontFamily: 'var(--font-title)', fontSize: 'var(--text-sm)' }}>
-                {m.label}
-              </span>
-              <span style={{ fontFamily: 'var(--font-label)', fontSize: 'var(--text-xs)', letterSpacing: 'var(--tracking-wide)', color: 'var(--room-ink-muted)' }}>
-                {m.note}
-              </span>
+      <Section title="Score for a piece">
+        <div
+          className="ds-surface"
+          style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-6)', maxWidth: 560 }}
+        >
+          <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+            <div className="ds-score">
+              <span className="ds-score__value">51%</span>
+              <span className="ds-eyebrow">of this piece you can read on sight</span>
             </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="The piece strip">
-        <div className="ds-surface" style={{ padding: 'var(--space-5)', display: 'grid', gap: 'var(--space-6)' }}>
-          <div style={{ display: 'grid', gap: 'var(--space-2)' }}>
-            <div className="ds-row__sub">Minuet in G — 32 bars, gapped</div>
-            <Strip bars={sampleBars(32)} />
+            <Meter value={0.51} />
+            <div style={{ fontFamily: 'var(--font-title)', fontSize: 'var(--text-sm)', color: 'var(--room-ink-muted)' }}>
+              18 of 35 notes, played right first time and without hunting for them.
+            </div>
           </div>
-          <div style={{ display: 'grid', gap: 'var(--space-2)' }}>
-            <div className="ds-row__sub">Für Elise — 124 bars, gapless</div>
-            <Strip bars={sampleBars(124)} />
+
+          <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+            <div className="ds-eyebrow">What's costing you</div>
+            {WEAK.map((w) => (
+              <div key={w.note} className="ds-note">
+                <span className="ds-note__name">{w.note}</span>
+                <Meter value={w.accuracy} />
+                <span className="ds-note__aside">{w.aside}</span>
+              </div>
+            ))}
           </div>
         </div>
       </Section>
@@ -116,7 +105,7 @@ export function DesignPreview() {
       <Section title="Rows">
         <div className="ds-surface">
           {[
-            { title: 'Prelude in C major, BWV 846', sub: '18 of 35 bars known', meta: '51%' },
+            { title: 'Prelude in C major, BWV 846', sub: '51% read on sight', meta: '51%' },
             { title: 'Gymnopédie No. 1', sub: 'Not started', meta: '—' },
             { title: 'The Entertainer (arr. for beginners, simplified)', sub: '3 fumbled · yesterday', meta: '44%' },
           ].map((r) => (
@@ -147,8 +136,8 @@ export function DesignPreview() {
         </div>
       </Section>
 
-      <Section title="Paper">
-        <div className="ds-paper" style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-3)' }}>
+      <Section title="Paper, and how notes are marked on it">
+        <div className="ds-paper" style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-4)' }}>
           <div className="ds-eyebrow">Now playing</div>
           <div style={{ fontFamily: 'var(--font-title)', fontSize: 'var(--text-xl)', color: 'var(--paper-ink)' }}>
             Minuet in G major
@@ -157,15 +146,41 @@ export function DesignPreview() {
             Christian Petzold, once attributed to J. S. Bach
           </div>
           <hr style={{ border: 0, borderTop: '1px solid var(--paper-line)', margin: 0 }} />
-          <Strip bars={sampleBars(32)} />
+          {/* The marks belong on paper, which is the only place they ever appear. */}
+          <div style={{ display: 'flex', gap: 'var(--space-6)', flexWrap: 'wrap' }}>
+            {MARKS.map((m) => (
+              <span key={m.mark} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                <span
+                  style={{
+                    width: 13,
+                    height: 10,
+                    borderRadius: '50%',
+                    transform: 'rotate(-20deg)',
+                    background: m.mark === 'unplayed' ? 'transparent' : `var(--mark-${m.mark})`,
+                    boxShadow: m.mark === 'unplayed' ? `inset 0 0 0 1.5px var(--mark-unplayed)` : 'none',
+                  }}
+                />
+                <span
+                  style={{
+                    fontFamily: 'var(--font-label)',
+                    fontSize: 'var(--text-xs)',
+                    letterSpacing: 'var(--tracking-wide)',
+                    color: 'var(--paper-ink-muted)',
+                  }}
+                >
+                  {m.label}
+                </span>
+              </span>
+            ))}
+          </div>
         </div>
       </Section>
 
       <Section title="Stats and fields">
         <div className="ds-surface" style={{ padding: 'var(--space-5)', display: 'flex', gap: 'var(--space-10)', flexWrap: 'wrap' }}>
           <div className="ds-stat">
-            <span className="ds-stat__value">51%</span>
-            <span className="ds-eyebrow">Played without hunting</span>
+            <span className="ds-stat__value">12</span>
+            <span className="ds-eyebrow">Pieces on the shelf</span>
           </div>
           <div className="ds-stat">
             <span className="ds-stat__value">1.2s</span>

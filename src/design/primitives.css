@@ -247,85 +247,62 @@
   font-size: var(--text-sm);
 }
 
-/* ---- The piece strip ----------------------------------------------------- *
- * One mark per bar, in bar order, always the whole piece — so the same object
- * shows how much is known and where the trouble is. The four marks are the same
- * vocabulary used on the score itself. */
+/* ---- Score --------------------------------------------------------------- *
+ * One number for a piece, and then the specific notes that cost you it. The
+ * notes are the useful half: "bar 47 is weak" isn't something you can practise,
+ * where "you keep missing F#4" is. That data is already pooled per pitch across
+ * the whole repertoire, so this needs nothing new stored. */
 
-/* The marks are ink, so they need paper under them. Giving the strip its own
-   backing means it reads identically wherever it lands — a shelf row on dark
-   wood, or the sheet itself — rather than dissolving into the surround the way
-   ink-on-ink does. It is a strip of paper, which is also what it is. */
-.ds-strip {
+.ds-score {
   display: flex;
-  align-items: flex-end;
-  gap: 1px;
-  height: 22px;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.ds-score__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-light);
+  line-height: 1;
+  color: var(--room-ink);
+}
+
+.ds-meter {
+  height: 4px;
   width: 100%;
-  padding: 2px;
-  background: var(--paper);
-  border-radius: var(--radius-sm);
+  background: var(--room-sunken);
+  border-radius: var(--radius-full);
+  overflow: hidden;
 }
 
-/* Past a certain length the gaps cost more than they convey, and adjacent bars
-   in the same state read better merged into regions. The caller decides, since
-   only it knows the rendered width. */
-.ds-strip.is-dense {
-  gap: 0;
-}
-
-.ds-strip__bar {
-  flex: 1;
-  min-width: 1px;
-  border-radius: 0;
-  background: var(--mark-unplayed);
-  height: 30%;
-}
-
-.ds-strip__bar[data-mark='known'] {
-  background: var(--mark-known);
+.ds-meter__fill {
   height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
 }
 
-.ds-strip__bar[data-mark='worked'] {
-  background: var(--mark-worked);
-  height: 55%;
-}
-
-.ds-strip__bar[data-mark='fumbled'] {
-  background: var(--mark-fumbled);
-  height: 100%;
-}
-
-.ds-strip__bar[data-mark='unplayed'] {
-  background: var(--mark-unplayed);
-  height: 22%;
-}
-
-/* Legend entry, so the four marks are explained in the same shapes they appear
-   in rather than as coloured dots. */
-.ds-key {
-  display: flex;
+/* A pitch, set in mono so a list of them lines up and sharps don't shift the
+   column. */
+.ds-note {
+  display: grid;
+  grid-template-columns: 4ch 1fr auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
-/* Same reason as the strip: a mark shown without paper under it is a mark you
-   can't see. */
-.ds-key__swatch {
-  width: 13px;
-  height: 18px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
-  border-radius: var(--radius-sm);
+.ds-note__name {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--room-ink);
 }
 
-.ds-key__mark {
-  width: 3px;
-  height: 12px;
+.ds-note__aside {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  color: var(--room-ink-muted);
+  white-space: nowrap;
 }
 
 /* ---- Stat ---------------------------------------------------------------- */
