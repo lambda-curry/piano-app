@@ -1,7 +1,7 @@
 {
   "name": "piano-app",
   "version": "1.0.0",
-  "description": "Sheet-music reading trainer that listens — local-only PWA for Jackie",
+  "description": "Sheet-music reading trainer that listens \u2014 local-only PWA for Jackie",
   "scripts": {
     "dev": "vite",
     "build": "vite-node scripts/build-catalogue.ts && tsc --noEmit && vite build",
@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem minip3.tail769eb9.ts.net",
+    "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem \"$PIANO_DEV_HOST\"",
     "replay": "vite-node scripts/replay.ts",
     "serve": "PREVIEW_HTTP=1 vite preview --port 5274 --host",
     "build:catalogue": "vite-node scripts/build-catalogue.ts"

@@ -14,6 +14,16 @@ const CRT = '.certs/cert.pem';
 // edge and a self-signed origin would only have to be excepted again.
 const haveCert = existsSync(KEY) && existsSync(CRT) && !process.env.PREVIEW_HTTP;
 
+/**
+ * Hostname a phone on the same network can reach this dev server by.
+ *
+ * getUserMedia needs a secure context, so testing on a real device means real
+ * HTTPS on a real name — a Tailscale or ngrok host, say. Set PIANO_DEV_HOST to
+ * yours; without it the dev server still runs, just over plain HTTP on
+ * localhost, which is enough for everything except the microphone.
+ */
+const DEV_HOST = process.env.PIANO_DEV_HOST ?? '';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -52,7 +62,9 @@ export default defineConfig({
     port: 5273,
     https: haveCert ? { key: readFileSync(KEY), cert: readFileSync(CRT) } : undefined,
     // Without this HMR dials localhost, which is meaningless from a phone.
-    hmr: haveCert ? { protocol: 'wss', host: 'minip3.tail769eb9.ts.net', port: 5273 } : undefined,
+    // The host comes from the environment because it is specific to whoever is
+    // developing — testing on a real device needs a name that device can reach.
+    hmr: haveCert && DEV_HOST ? { protocol: 'wss', host: DEV_HOST, port: 5273 } : undefined,
   },
   // The production preview is what gets shared, and it sits behind a tunnel that
   // terminates TLS at the edge — so it serves plain HTTP locally rather than
