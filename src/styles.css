@@ -7,10 +7,10 @@
   --line: #262e3a;
   --text: #e6edf3;
   --muted: #7d8794;
-  --accent: #4b9fff;
+  --legacy-accent: #4b9fff;
   --good: #3fb950;
   --bad: #f85149;
-  --radius: 12px;
+  --legacy-radius: 12px;
 }
 
 * {
@@ -81,7 +81,7 @@ button {
   text-align: left;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   padding: 14px 16px;
   margin-bottom: 8px;
   min-height: 62px;
@@ -179,11 +179,11 @@ button {
   border: none;
   padding: 8px 6px;
   min-height: 0;
-  color: var(--accent);
+  color: var(--legacy-accent);
 }
 
 .primary {
-  background: var(--accent);
+  background: var(--legacy-accent);
   color: #fff;
   font-weight: 600;
   border-radius: 10px;
@@ -253,7 +253,7 @@ button {
 
 .hud-progress > div {
   height: 100%;
-  background: var(--accent);
+  background: var(--legacy-accent);
   transition: width 200ms ease-out;
 }
 
@@ -338,7 +338,7 @@ button {
 }
 
 .chrome-btn.on {
-  background: var(--accent);
+  background: var(--legacy-accent);
   color: #fff;
 }
 
@@ -357,7 +357,7 @@ button {
   place-items: center;
   font-size: 88px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--legacy-accent);
   background: rgba(251, 251, 250, 0.82);
   pointer-events: none;
 }
@@ -390,7 +390,7 @@ button {
 }
 
 .seg button.on {
-  background: var(--accent);
+  background: var(--legacy-accent);
   color: #fff;
   font-weight: 600;
 }
@@ -441,7 +441,7 @@ button {
 }
 
 .cursor-pick button.on {
-  border-color: var(--accent);
+  border-color: var(--legacy-accent);
   background: rgba(75, 159, 255, 0.14);
   color: var(--text);
 }
@@ -564,7 +564,7 @@ button {
 }
 
 .chip.on {
-  border-color: var(--accent);
+  border-color: var(--legacy-accent);
   color: var(--text);
   background: rgba(75, 159, 255, 0.12);
 }
@@ -666,7 +666,7 @@ button {
   flex: 1;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   padding: 14px 10px;
   display: flex;
   flex-direction: column;
@@ -706,7 +706,7 @@ button {
 
 .weak-bar > div {
   height: 100%;
-  background: var(--accent);
+  background: var(--legacy-accent);
 }
 
 .weak-pct,
@@ -762,7 +762,7 @@ button {
     min-height: 36px;
     padding: 6px 10px;
     font-size: 13px;
-    color: var(--accent);
+    color: var(--legacy-accent);
     border: none;
   }
 
@@ -866,7 +866,7 @@ button {
   gap: 2px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   padding: 12px 14px;
 }
 
@@ -915,7 +915,7 @@ button {
   gap: 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   padding: 12px 14px;
   margin-bottom: 8px;
 }
@@ -966,7 +966,7 @@ button {
 .shelf-bar > span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--legacy-accent);
   transition: width 300ms ease-out;
 }
 
@@ -992,7 +992,7 @@ button {
      the control itself drawing a box around nothing. */
   height: 100%;
   min-height: 44px;
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   color: var(--muted);
   font-size: 18px;
   line-height: 1;

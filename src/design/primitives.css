@@ -1,0 +1,396 @@
+/* Primitives.
+ *
+ * Built only on the semantic tokens — no literal colours, no literal spacing.
+ * Prefixed `ds-` because the screens still carry a stylesheet of their own with
+ * names like `.panel` and `.sheet`, and the two need to coexist while screens
+ * migrate one at a time rather than in a single unreviewable sweep.
+ */
+
+/* ---- Type ---------------------------------------------------------------- */
+
+/* Tracked-out caps. The workhorse label of this design, and the reason the
+   tracking scale exists — it is unreadable without it. */
+.ds-eyebrow {
+  font-family: var(--font-label);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--room-ink-muted);
+  line-height: var(--leading-tight);
+}
+
+.ds-title {
+  font-family: var(--font-title);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-snug);
+  color: var(--room-ink);
+}
+
+.ds-body {
+  font-family: var(--font-title);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  color: var(--room-ink-muted);
+}
+
+/* Figures that change while she is playing. Tabular so the row never reflows
+   as a percentage ticks from 9% to 10%. */
+.ds-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: var(--tracking-normal);
+}
+
+/* ---- Surfaces ------------------------------------------------------------ */
+
+.ds-surface {
+  background: var(--room-raised);
+  border: 1px solid var(--room-line);
+  border-radius: var(--radius);
+  color: var(--room-ink);
+}
+
+/* A sheet of paper lying on the desk. The edge is a hard dark line rather than
+   a soft shadow, because paper has a cut edge and the contrast is what sells
+   the metaphor at arm's length. */
+.ds-paper {
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-paper);
+}
+
+.ds-paper .ds-eyebrow {
+  color: var(--paper-ink-muted);
+}
+
+/* ---- Buttons ------------------------------------------------------------- */
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--hit-target);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--room-line);
+  border-radius: var(--radius);
+  background: var(--room-raised);
+  color: var(--room-ink);
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.ds-btn:hover:not(:disabled) {
+  border-color: var(--room-ink-faint);
+}
+
+.ds-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ds-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ds-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.ds-btn.is-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ds-btn.is-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--room-ink-muted);
+}
+
+.ds-btn.is-quiet:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--room-ink);
+}
+
+.ds-btn.is-danger {
+  color: var(--mark-fumbled);
+  border-color: color-mix(in srgb, var(--mark-fumbled) 40%, transparent);
+  background: transparent;
+}
+
+.ds-btn.ds-btn--sm {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-2xs);
+}
+
+.ds-btn.ds-btn--block {
+  width: 100%;
+}
+
+/* One ring definition for everything focusable, so keyboard users get a
+   consistent target and it can never be forgotten per-component. */
+.ds-btn:focus-visible,
+.ds-field:focus-visible,
+.ds-row:focus-visible,
+.ds-seg button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- Segmented control --------------------------------------------------- */
+
+.ds-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--room-sunken);
+  border: 1px solid var(--room-line);
+  border-radius: var(--radius);
+}
+
+.ds-seg button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--room-ink-muted);
+  font-family: var(--font-label);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.ds-seg button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ---- List row ------------------------------------------------------------ */
+
+/* The single most repeated element in the app: a piece, in a list. */
+.ds-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--hit-target);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--room-line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.ds-row:hover {
+  background: var(--accent-soft);
+}
+
+.ds-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ds-row__title {
+  font-family: var(--font-title);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--room-ink);
+  /* Long real titles are the norm in this catalogue, not the exception. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-row__sub {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  color: var(--room-ink-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ds-row__meta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--room-ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---- The piece strip ----------------------------------------------------- *
+ * One mark per bar, in bar order, always the whole piece — so the same object
+ * shows how much is known and where the trouble is. The four marks are the same
+ * vocabulary used on the score itself. */
+
+/* The marks are ink, so they need paper under them. Giving the strip its own
+   backing means it reads identically wherever it lands — a shelf row on dark
+   wood, or the sheet itself — rather than dissolving into the surround the way
+   ink-on-ink does. It is a strip of paper, which is also what it is. */
+.ds-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 22px;
+  width: 100%;
+  padding: 2px;
+  background: var(--paper);
+  border-radius: var(--radius-sm);
+}
+
+/* Past a certain length the gaps cost more than they convey, and adjacent bars
+   in the same state read better merged into regions. The caller decides, since
+   only it knows the rendered width. */
+.ds-strip.is-dense {
+  gap: 0;
+}
+
+.ds-strip__bar {
+  flex: 1;
+  min-width: 1px;
+  border-radius: 0;
+  background: var(--mark-unplayed);
+  height: 30%;
+}
+
+.ds-strip__bar[data-mark='known'] {
+  background: var(--mark-known);
+  height: 100%;
+}
+
+.ds-strip__bar[data-mark='worked'] {
+  background: var(--mark-worked);
+  height: 55%;
+}
+
+.ds-strip__bar[data-mark='fumbled'] {
+  background: var(--mark-fumbled);
+  height: 100%;
+}
+
+.ds-strip__bar[data-mark='unplayed'] {
+  background: var(--mark-unplayed);
+  height: 22%;
+}
+
+/* Legend entry, so the four marks are explained in the same shapes they appear
+   in rather than as coloured dots. */
+.ds-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Same reason as the strip: a mark shown without paper under it is a mark you
+   can't see. */
+.ds-key__swatch {
+  width: 13px;
+  height: 18px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  border-radius: var(--radius-sm);
+}
+
+.ds-key__mark {
+  width: 3px;
+  height: 12px;
+}
+
+/* ---- Stat ---------------------------------------------------------------- */
+
+.ds-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ds-stat__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-light);
+  color: var(--room-ink);
+  line-height: 1;
+}
+
+/* ---- Field --------------------------------------------------------------- */
+
+.ds-field {
+  width: 100%;
+  min-height: var(--hit-target);
+  padding: 0 var(--space-3);
+  background: var(--room-sunken);
+  border: 1px solid var(--room-line);
+  border-radius: var(--radius);
+  color: var(--room-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.ds-field::placeholder {
+  color: var(--room-ink-faint);
+}
+
+/* ---- Empty state --------------------------------------------------------- */
+
+.ds-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
+  text-align: center;
+}
+
+.ds-empty__glyph {
+  font-family: var(--font-music);
+  font-size: var(--text-3xl);
+  color: var(--room-ink-faint);
+  line-height: 1;
+}
+
+.ds-empty__title {
+  font-family: var(--font-title);
+  font-size: var(--text-lg);
+  color: var(--room-ink);
+}
+
+.ds-empty__body {
+  font-family: var(--font-title);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--room-ink-muted);
+  max-width: 34ch;
+}

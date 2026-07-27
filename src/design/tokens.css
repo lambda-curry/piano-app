@@ -1,0 +1,207 @@
+/* Design tokens.
+ *
+ * Two layers, deliberately. Themes define a PALETTE and then map it onto a
+ * SEMANTIC CONTRACT; everything else in the app reads only the contract. The
+ * rule is that no component ever names a colour — if a rule says `--paper-200`
+ * outside this file, a theme can no longer change it, which is the whole point.
+ *
+ * The contract is built around the one fact this app can't design away: notation
+ * is dark-on-light, so there is always a light reading surface (PAPER) inside a
+ * surround that is usually dark (ROOM). Every theme has both, whatever its mood.
+ *
+ * Scales that carry meaning rather than taste — spacing, type, motion — are
+ * defined once and shared. Radius is themed, because how sharp the corners are
+ * is most of what separates "printed page" from "app".
+ */
+
+:root {
+  /* ---- Type ------------------------------------------------------------- *
+   * Four faces, each with a job: condensed caps for labels, a serif for titles
+   * and anything that wants to read as printed matter, mono for figures, and a
+   * music face for notation glyphs outside the rendered score.
+   *
+   * Fallbacks are listed in full because the webfonts load asynchronously and a
+   * beginner squinting at a music desk shouldn't get a reflow mid-phrase. */
+  --font-label: 'Barlow Condensed', 'Oswald', 'Helvetica Neue', Arial, sans-serif;
+  --font-title: 'Spectral', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-music: 'Noto Music', 'Bravura Text', serif;
+
+  /* Read from ~60–80cm at a piano, so this bottoms out higher than a scale
+     meant for something held in the hand. Nothing below 11px earns its place. */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+
+  /* Uppercase labels need tracking to stay legible; the wider steps are only
+     usable in caps, which is exactly where they get used. */
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.08em;
+  --tracking-label: 0.14em;
+  --tracking-caps: 0.22em;
+
+  --weight-light: 300;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ---- Space ------------------------------------------------------------ */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Hands come off the keys to hit these, and the device is at arm's length. */
+  --hit-target: 44px;
+
+  /* ---- Motion ----------------------------------------------------------- */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 360ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- Layers ----------------------------------------------------------- */
+  --z-chrome: 10;
+  --z-panel: 20;
+  --z-overlay: 30;
+  --z-menu: 40;
+}
+
+/* Honour the OS setting rather than unsetting transitions per-component; every
+   duration in the app resolves through these. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}
+
+/* ========================================================================== *
+ * THE SEMANTIC CONTRACT
+ *
+ * Every theme below must define all of these. Components use only these names.
+ *
+ *   --room, --room-raised, --room-sunken   the surround: app background, panels
+ *   --room-line                            dividers on the surround
+ *   --room-ink, --room-ink-muted, --room-ink-faint
+ *
+ *   --paper, --paper-raised                the reading surface
+ *   --paper-line                           hairline rules on paper
+ *   --paper-ink, --paper-ink-muted         text on paper
+ *   --paper-edge                           where paper meets room
+ *
+ *   --accent, --accent-ink, --accent-soft  current position, primary action
+ *   --focus                                keyboard focus ring
+ *
+ *   The four marks. These are the app's vocabulary for how a note went, and
+ *   they carry from the score onto every summary of it:
+ *   --mark-known      right, first time, promptly — full ink
+ *   --mark-worked     right but slow, or fixed after a fumble — graphite
+ *   --mark-fumbled    wrong and left standing — red pencil
+ *   --mark-unplayed   never played — hairline
+ *
+ *   --radius          base corner radius; the rest derive from it
+ *   --shadow-panel, --shadow-paper, --shadow-pop
+ * ========================================================================== */
+
+/* Music Desk — the default. Warm dark wood around a sheet of paper, marked up
+   in pencil by someone who was actually there. */
+:root,
+[data-theme='music-desk'] {
+  color-scheme: dark;
+
+  --room: #140f0b;
+  --room-raised: #1c1811;
+  --room-sunken: #100c08;
+  --room-line: #2b2419;
+  --room-ink: #f2ebda;
+  --room-ink-muted: #a2977f;
+  --room-ink-faint: #6b6257;
+
+  --paper: #fbf7ec;
+  --paper-raised: #ffffff;
+  --paper-line: #d8cdb6;
+  --paper-ink: #1a1512;
+  --paper-ink-muted: #7c6f5c;
+  --paper-edge: #0d0a07;
+
+  --accent: #c9a678;
+  --accent-ink: #1a1512;
+  --accent-soft: rgba(201, 166, 120, 0.16);
+  --focus: #e8b48c;
+
+  --mark-known: #1a1512;
+  --mark-worked: #8a7d67;
+  --mark-fumbled: #b3462f;
+  --mark-unplayed: #d8cdb6;
+
+  /* Printed matter, not software. Corners this sharp are load-bearing. */
+  --radius: 2px;
+
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-paper: 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+/* Daylight — the same desk by a window. Exists because a dark surround is a
+   choice about the room, and someone practising at noon shouldn't be stuck
+   with a night interface. */
+[data-theme='daylight'] {
+  color-scheme: light;
+
+  --room: #e8e2d4;
+  --room-raised: #f4efe4;
+  --room-sunken: #ddd6c5;
+  --room-line: #c8bfab;
+  --room-ink: #241c15;
+  --room-ink-muted: #6b6257;
+  --room-ink-faint: #8c7f68;
+
+  --paper: #ffffff;
+  --paper-raised: #ffffff;
+  --paper-line: #ddd4c0;
+  --paper-ink: #1a1512;
+  --paper-ink-muted: #6b6257;
+  --paper-edge: #b8ad96;
+
+  --accent: #8d5a24;
+  --accent-ink: #fbf7ec;
+  --accent-soft: rgba(141, 90, 36, 0.12);
+  --focus: #8d5a24;
+
+  --mark-known: #1a1512;
+  --mark-worked: #8a7d67;
+  --mark-fumbled: #a83a24;
+  --mark-unplayed: #cfc5ae;
+
+  --radius: 2px;
+
+  --shadow-panel: 0 1px 2px rgba(60, 48, 30, 0.12), 0 8px 24px rgba(60, 48, 30, 0.1);
+  --shadow-paper: 0 1px 3px rgba(60, 48, 30, 0.14), 0 10px 28px rgba(60, 48, 30, 0.12);
+  --shadow-pop: 0 2px 6px rgba(60, 48, 30, 0.16), 0 16px 40px rgba(60, 48, 30, 0.18);
+}
+
+/* Derived from the themed base so a rounder theme rounds everything at once. */
+:root {
+  --radius-sm: max(1px, calc(var(--radius) - 1px));
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-full: 9999px;
+}
