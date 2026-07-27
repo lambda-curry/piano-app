@@ -16,7 +16,7 @@ import {
   mergeBest,
   nextRung,
   pieceScore,
-  TEMPO_RUNGS,
+  rungTempo,
 } from './scoring';
 
 const KEY = 'piano-app.progress.v2';
@@ -182,6 +182,8 @@ export function recordSession(
   results: StepResult[],
   totalNotes: number,
   writtenTempo: number,
+  /** Rung being practised at. Defaults to the one the app would propose. */
+  bankRung?: number,
 ): ProgressData {
   const data = load();
 
@@ -219,7 +221,7 @@ export function recordSession(
   // Credit banks at the tempo being worked toward, not the written one. Judging
   // a beginner's first pass against the printed marking would score every
   // attempt at nothing, which is a true number that teaches nobody anything.
-  const banking = writtenTempo * TEMPO_RUNGS[nextRung(piece.rung)];
+  const banking = rungTempo(writtenTempo, bankRung ?? nextRung(piece.rung));
   piece.stepBest = mergeBest(piece.stepBest, results, banking);
 
   // A rung needs the piece held together end to end. That is the one place

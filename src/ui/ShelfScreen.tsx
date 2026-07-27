@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react';
 import { removeFromShelf, shelfItems, shelfProgress } from '../progress/shelf';
 import { acknowledgeRescore, rescoredFromV1, resetPiece } from '../progress/store';
+import { rungLabel } from '../progress/scoring';
 import { timeAgo } from '../progress/when';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { ActionMenu } from './ActionMenu';
@@ -117,7 +118,10 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                         'Not started'
                       ) : (
                         <>
-                          {Math.round(shelfProgress(item) * 100)}% · {item.stat.totalNotes} notes
+                          {Math.round(shelfProgress(item) * 100)}%
+                          {item.stat.rung >= 0
+                            ? ` · ${rungLabel(piece.tempo, item.stat.rung)}`
+                            : ` · ${item.stat.totalNotes} notes`}
                           {item.stat.lastFumbles > 0 && (
                             <span className="fumble-note">
                               {' · '}
@@ -172,7 +176,7 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
               <span className="piece-main">
                 <strong>{piece.title}</strong>
                 <span className="piece-sub">
-                  All {item.stat?.totalNotes} notes · up to speed
+                  {Math.round(shelfProgress(item) * 100)}% · up to speed at ♩={piece.tempo}
                   {timeAgo(item.stat?.lastPlayed) && (
                     <span className="when">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
                   )}

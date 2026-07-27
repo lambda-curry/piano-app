@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { exportBackup, importBackup, load, weakNotes } from '../progress/store';
 import { midiToName } from '../audio/lite';
+import { applyTheme, loadTheme, THEMES, type ThemeId } from '../design/theme';
 
 interface Props {
   onBack: () => void;
@@ -8,6 +9,7 @@ interface Props {
 
 export function ProgressScreen({ onBack }: Props) {
   const [nonce, setNonce] = useState(0);
+  const [theme, setTheme] = useState<ThemeId>(loadTheme);
   const data = useMemo(() => load(), [nonce]);
   const weak = useMemo(() => weakNotes(data).slice(0, 12), [data]);
 
@@ -77,6 +79,28 @@ export function ProgressScreen({ onBack }: Props) {
             ))}
           </div>
         )}
+      </section>
+
+      <section>
+        <h2>Appearance</h2>
+        <p className="hint">
+          The score stays on paper either way — notation is far more legible dark on light. This
+          changes the room around it.
+        </p>
+        <div className="seg">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              className={theme === t.id ? 'on' : ''}
+              onClick={() => {
+                setTheme(t.id);
+                applyTheme(t.id);
+              }}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section>

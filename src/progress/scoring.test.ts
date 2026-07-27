@@ -4,9 +4,11 @@ import {
   budgetMs,
   mergeBest,
   pieceScore,
+  rhythmScore,
   scoreRun,
   stepCredit,
   TEMPO_RUNGS,
+  timingCredit,
   type ScoredStep,
 } from './scoring';
 
@@ -140,5 +142,38 @@ describe('accumulating across attempts', () => {
   it('counts positions never reached as nothing earned', () => {
     const partial = mergeBest([], cleanRun(3), 60);
     expect(pieceScore(partial, 30)).toBeCloseTo(0.1);
+  });
+});
+
+describe('rhythm', () => {
+  const timed = (n: number, errorMs: number, beats = 1) =>
+    Array.from({ length: n }, () => ({ timingErrorMs: errorMs, beats }));
+
+  it('pays in full for playing on the beat', () => {
+    expect(rhythmScore(timed(8, 0), 60)).toBe(1);
+  });
+
+  it('does not care about a few milliseconds', () => {
+    // A crotchet at 60bpm is a second; 100ms early is inside the beat.
+    expect(rhythmScore(timed(8, 100), 60)).toBe(1);
+  });
+
+  it('treats early and late the same', () => {
+    expect(rhythmScore(timed(8, 300), 60)).toBe(rhythmScore(timed(8, -300), 60));
+  });
+
+  it('pays nothing once a note lands on a different beat', () => {
+    expect(rhythmScore(timed(8, 900), 60)).toBe(0);
+  });
+
+  it('judges short notes against their own length, not a fixed window', () => {
+    // 200ms adrift is nothing under a whole note and hopeless under a quaver.
+    expect(timingCredit(200, 4, 60)).toBe(1);
+    expect(timingCredit(200, 0.5, 120)).toBe(0);
+  });
+
+  it('says nothing rather than guessing when there was no clock', () => {
+    // Wait mode has no beat to be early or late against.
+    expect(rhythmScore([{ beats: 1 }, { beats: 1 }], 60)).toBeNull();
   });
 });

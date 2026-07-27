@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Listener } from '../engine/listener';
 import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine/matcher';
-import { recordSession } from '../progress/store';
+import { load, recordSession } from '../progress/store';
 import { addToShelf } from '../progress/shelf';
+import { nextRung, rhythmScore, rungLabel, rungTempo, TEMPO_RUNGS } from '../progress/scoring';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
@@ -40,6 +41,10 @@ type Phase = 'setup' | 'arming' | 'countdown' | 'playing' | 'done';
 export function PracticeScreen({ piece, onExit }: Props) {
   const [phase, setPhase] = useState<Phase>('setup');
   const [mode, setMode] = useState<Mode>('wait');
+  // The rung to work at: one above what's certified, so the app proposes a
+  // target rather than leaving a beginner to guess a tempo.
+  const [rung, setRung] = useState(() => nextRung(load().pieces[piece.id]?.rung ?? -1));
+  const tempo = rungTempo(piece.tempo, rung);
   const [layout, setLayout] = useState<SheetLayout>(
     () => (localStorage.getItem(LAYOUT_KEY) as SheetLayout) ?? 'scroll',
   );
@@ -91,6 +96,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
   const zoom = ZOOM_STEPS[zoomIdx];
   const playing = phase === 'playing';
+  const rhythm = useMemo(() => rhythmScore(results, tempo), [results, tempo]);
 
   const expected = useMemo(() => matcher.current?.current?.pitches ?? [], [cursorStep, phase]);
   const progress = timelineLen.current ? Math.min(1, cursorStep / timelineLen.current) : 0;
@@ -131,7 +137,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
         const total = timeline
           ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length
           : 0;
-        recordSession(piece.id, final, total, piece.tempo);
+        recordSession(piece.id, final, total, piece.tempo, rung);
         // Having played it is the strongest possible signal that it belongs on
         // the shelf, so it goes there without being asked.
         addToShelf(piece.id, 'practising');
@@ -160,7 +166,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
       void stop();
     },
-    [piece.id, stop, timeline, hand, mode],
+    [piece.id, piece.tempo, rung, stop, timeline, hand, mode],
   );
 
   /** Pulse the cursor itself rather than the whole screen: feedback belongs
@@ -223,12 +229,12 @@ export function PracticeScreen({ piece, onExit }: Props) {
           beat: s.beat,
           duration: s.duration,
         })),
-        { mode, tempo: piece.tempo },
+        { mode, tempo },
       );
       m.start(performance.now());
       return m;
     },
-    [mode, piece.tempo, hand],
+    [mode, tempo, hand],
   );
 
   const runLoop = useCallback(() => {
@@ -499,6 +505,25 @@ export function PracticeScreen({ piece, onExit }: Props) {
             </button>
           </div>
 
+          <div className="tempo-row">
+            <span className="tempo-label">Practising at</span>
+            <div className="seg">
+              {TEMPO_RUNGS.map((_, i) => (
+                <button
+                  key={i}
+                  className={rung === i ? 'on' : ''}
+                  onClick={() => setRung(i)}
+                  title={rungLabel(piece.tempo, i)}
+                >
+                  {/* Bare numbers: four of these share one row in a narrow
+                      rail, and both "up to speed" and a ♩ glyph on each push it
+                      past the edge. The label above already says what they are. */}
+                  {rungTempo(piece.tempo, i)}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="seg">
             {(['right', 'left', 'both'] as HandMode[]).map((h) => (
               <button
@@ -609,6 +634,15 @@ export function PracticeScreen({ piece, onExit }: Props) {
           {/* Fumbles are their own number rather than folded into the score: a
               mistake she went back and fixed is a different thing from one left
               standing, and both are worth seeing. */}
+          {/* Rhythm is its own dimension, not part of the score. Right notes in
+              the wrong place is a different failure from wrong notes, and one
+              number averaging both reports neither. Only tempo mode can measure
+              it — wait mode has no beat to be early or late against. */}
+          {rhythm !== null && (
+            <div className="tally">
+              <span className="tally-rhythm">{Math.round(rhythm * 100)}% in time</span>
+            </div>
+          )}
           {(fumbled > 0 || corrected > 0) && (
             <div className="tally">
               {fumbled > 0 && <span className="tally-wrong">{fumbled} fumbled</span>}

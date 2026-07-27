@@ -136,7 +136,76 @@ export function pieceScore(stepBest: number[], totalNotes: number): number {
   return Math.min(1, earned / totalNotes);
 }
 
+/**
+ * Rhythm, scored separately from the notes.
+ *
+ * Deliberately not folded into the piece score. Sight-reading assessment treats
+ * pitch and rhythm as distinct error classes, and they fail for different
+ * reasons — playing the right notes in the wrong place is a different problem
+ * from playing the wrong notes, and one number averaging both tells you neither.
+ *
+ * Only tempo mode can measure it. Wait mode has no clock to be early or late
+ * against, which is the honest limit of a mode built to remove time pressure.
+ */
+
+/** Inside this share of a note's length, timing counts as on the beat. */
+const TIMING_TIGHT = 0.15;
+/** Past this share, it is not the same beat any more. */
+const TIMING_LOOSE = 0.5;
+/** Nobody plays to the millisecond, and short notes shouldn't demand it. */
+const MIN_TIMING_MS = 80;
+
+export function timingCredit(errorMs: number, beats: number, tempo: number): number {
+  const noteMs = (beats / Math.max(tempo, 1)) * 60_000;
+  // The floor sits on the tolerance, not on the note. Widening the note instead
+  // would make every crotchet at ♩=120 hit the floor and quietly abandon
+  // pace-relative timing at exactly the tempos people play at.
+  const tight = Math.max(MIN_TIMING_MS, noteMs * TIMING_TIGHT);
+  const loose = Math.max(tight * 2, noteMs * TIMING_LOOSE);
+
+  const off = Math.abs(errorMs);
+  if (off <= tight) return 1;
+  if (off >= loose) return 0;
+  return 1 - (off - tight) / (loose - tight);
+}
+
+/**
+ * How well a run kept time, 0–1, or null when nothing could be measured.
+ *
+ * Null rather than zero: a wait-mode run has no timing information at all, and
+ * reporting that as perfect rhythm would be a lie in one direction while
+ * reporting it as none would be a lie in the other.
+ */
+export function rhythmScore(
+  steps: { timingErrorMs?: number; beats: number }[],
+  tempo: number,
+): number | null {
+  const timed = steps.filter((s) => s.timingErrorMs !== undefined);
+  if (!timed.length) return null;
+
+  const earned = timed.reduce((sum, s) => sum + timingCredit(s.timingErrorMs!, s.beats, tempo), 0);
+  return earned / timed.length;
+}
+
 /** The marking to practise at next: one rung above what has been certified. */
 export function nextRung(certified: number): number {
   return Math.min(certified + 1, TEMPO_RUNGS.length - 1);
+}
+
+/** The metronome marking a rung works out to, for a piece written at `written`. */
+export function rungTempo(written: number, rung: number): number {
+  const i = Math.min(Math.max(rung, 0), TEMPO_RUNGS.length - 1);
+  return Math.round(written * TEMPO_RUNGS[i]);
+}
+
+/**
+ * How a rung reads on screen.
+ *
+ * A metronome marking, never a second percentage — "80% at 65% speed" is two
+ * numbers in the same units meaning different things, which is unreadable. The
+ * marking is also the language already printed on the music.
+ */
+export function rungLabel(written: number, rung: number): string {
+  if (rung >= TEMPO_RUNGS.length - 1) return 'up to speed';
+  return `♩=${rungTempo(written, rung)}`;
 }
