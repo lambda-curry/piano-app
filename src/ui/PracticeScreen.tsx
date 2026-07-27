@@ -9,15 +9,11 @@ import { Button, cx, Meter, Panel, Segmented } from './kit';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
-import { SheetMusic, CURSOR_STYLES, type CursorStyle, type SheetLayout } from './SheetMusic';
+import { SheetMusic, CURSOR_STYLES } from './SheetMusic';
+import { setSetting, useSetting } from '../settings';
 import { useWakeLock } from './useWakeLock';
 import { SessionRecorder } from '../audio/recorder';
 
-const LAYOUT_KEY = 'piano-app.layout';
-const ZOOM_KEY = 'piano-app.zoom';
-const NAMES_KEY = 'piano-app.noteNames';
-const CURSOR_KEY = 'piano-app.cursor';
-const HAND_KEY = 'piano-app.hand';
 /** Relative to the auto-fitted baseline, so 1 means "whatever fits this screen". */
 const ZOOM_STEPS = [0.7, 0.85, 1, 1.2, 1.45];
 
@@ -66,24 +62,13 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const [rung, setRung] = useState(() => nextRung(load().pieces[piece.id]?.rung ?? -1));
   const tempo = rungTempo(piece.tempo, rung);
   const [drilling, setDrilling] = useState(false);
-  const [layout, setLayout] = useState<SheetLayout>(
-    () => (localStorage.getItem(LAYOUT_KEY) as SheetLayout) ?? 'scroll',
-  );
-  const [zoomIdx, setZoomIdx] = useState(() => {
-    const saved = Number(localStorage.getItem(ZOOM_KEY));
-    return Number.isInteger(saved) && saved >= 0 && saved < ZOOM_STEPS.length ? saved : 2;
-  });
-  // Off by default: the point of the app is reading the staff, and a permanent
-  // "play E4" readout teaches her to read the readout instead.
-  const [showNames, setShowNames] = useState(() => localStorage.getItem(NAMES_KEY) === '1');
-  const [cursorStyle, setCursorStyle] = useState<CursorStyle>(
-    () => (localStorage.getItem(CURSOR_KEY) as CursorStyle) ?? 'spotlight',
-  );
-  // Defaults to right hand: that's how a new piece is normally approached, and
-  // requiring both hands from the first note is what silently stalls practice.
-  const [hand, setHand] = useState<HandMode>(
-    () => (localStorage.getItem(HAND_KEY) as HandMode) ?? 'right',
-  );
+  // Preferences live in one typed, versioned store and are read by
+  // subscription — no local mirror of persisted state to keep in sync.
+  const layout = useSetting('layout');
+  const zoomIdx = useSetting('zoomIdx');
+  const showNames = useSetting('showNames');
+  const cursorStyle = useSetting('cursor');
+  const hand = useSetting('hand');
 
   const [timeline, setTimeline] = useState<ScoreTimeline | null>(null);
   const [cursorStep, setCursorStep] = useState(0);
@@ -411,22 +396,14 @@ export function PracticeScreen({ piece, onExit }: Props) {
   }, []);
 
   const setZoom = (next: number) => {
-    const clamped = Math.max(0, Math.min(ZOOM_STEPS.length - 1, next));
-    setZoomIdx(clamped);
-    localStorage.setItem(ZOOM_KEY, String(clamped));
+    setSetting('zoomIdx', Math.max(0, Math.min(ZOOM_STEPS.length - 1, next)));
     revealChrome();
   };
 
-  const toggleLayout = () => {
-    const next: SheetLayout = layout === 'scroll' ? 'paginated' : 'scroll';
-    setLayout(next);
-    localStorage.setItem(LAYOUT_KEY, next);
-  };
+  const toggleLayout = () => setSetting('layout', layout === 'scroll' ? 'paginated' : 'scroll');
 
   const toggleNames = () => {
-    const next = !showNames;
-    setShowNames(next);
-    localStorage.setItem(NAMES_KEY, next ? '1' : '0');
+    setSetting('showNames', !showNames);
     revealChrome();
   };
 
@@ -630,10 +607,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
             label="Hands"
             className="landscape:flex-col"
             value={hand}
-            onChange={(h) => {
-              setHand(h);
-              localStorage.setItem(HAND_KEY, h);
-            }}
+            onChange={(h) => setSetting('hand', h)}
             options={[
               { value: 'right' as HandMode, label: 'Right hand' },
               { value: 'left' as HandMode, label: 'Left hand' },
@@ -660,8 +634,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
                     className={cursorStyle === c.id ? 'on' : ''}
                     title={c.blurb}
                     onClick={() => {
-                      setCursorStyle(c.id);
-                      localStorage.setItem(CURSOR_KEY, c.id);
+                      setSetting('cursor', c.id);
                     }}
                   >
                     {c.label}
