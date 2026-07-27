@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { inspect, loadImported, saveImported } from '../score/importer';
+import { Button, Screen, Section } from './kit';
 
 interface CatalogueItem {
   id: string;
@@ -88,48 +89,60 @@ export function CatalogueScreen({ onAdded, onClose }: Props) {
   };
 
   return (
-    <div className="library">
-      <header className="bar">
-        <button className="ghost" onClick={onClose}>
+    <Screen
+      title="Browse music"
+      action={
+        <Button variant="quiet" onClick={onClose}>
           ‹ Library
-        </button>
-        <div className="bar-title">
-          <strong>Browse music</strong>
+        </Button>
+      }
+    >
+      {error && (
+        <div className="mb-5 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3 font-title text-sm text-fumbled">
+          {error}
         </div>
-        <div className="bar-right" />
-      </header>
-
-      {error && <div className="alert">{error}</div>}
-      {!items && !error && <p className="hint">Loading…</p>}
+      )}
+      {!items && !error && <p className="font-title text-sm text-ink-muted">Loading…</p>}
 
       {grouped.map(([level, pieces]) => (
-        <section key={level}>
-          <h2>{LEVEL_NAMES[level] ?? `Level ${level}`}</h2>
+        <Section key={level} title={LEVEL_NAMES[level] ?? `Level ${level}`}>
           {pieces.map((p) => {
             const have = owned.has(p.title);
             return (
-              <div key={p.id} className="catalogue-item">
-                <div className="piece-main">
-                  <strong>{p.title}</strong>
-                  <span className="piece-sub">{p.composer}</span>
-                  <span className="blurb">{p.blurb}</span>
+              <div
+                key={p.id}
+                className="flex items-center gap-4 border-b border-room-line p-4 last:border-b-0"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="font-title text-md font-medium text-ink">{p.title}</span>
+                  <span className="font-label text-xs tracking-wide text-ink-muted">
+                    {p.composer}
+                  </span>
+                  {/* The blurb is why you would pick this one, so it earns a line
+                      here where the library's rows would not spare it. */}
+                  <span className="font-title text-sm leading-normal text-ink-faint">
+                    {p.blurb}
+                  </span>
                 </div>
-                <button
-                  className={have ? 'ghost small got' : 'ghost small'}
+                <Button
+                  size="sm"
+                  variant={have ? 'quiet' : 'default'}
                   disabled={have || adding === p.id}
                   onClick={() => void add(p)}
                 >
                   {have ? 'Added' : adding === p.id ? '…' : 'Add'}
-                </button>
+                </Button>
               </div>
             );
           })}
-        </section>
+        </Section>
       ))}
 
       {items && (
-        <p className="hint license-note">All public domain — free to play, copy and share.</p>
+        <p className="mt-6 text-center font-label text-xs tracking-wide text-ink-faint">
+          All public domain — free to play, copy and share.
+        </p>
       )}
-    </div>
+    </Screen>
   );
 }

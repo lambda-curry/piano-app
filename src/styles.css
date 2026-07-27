@@ -52,90 +52,11 @@ button {
 
 /* ---------- library ---------- */
 
-.library {
-  padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-
-.hero h1 {
-  font-size: var(--text-2xl);
-  margin: 0;
-  letter-spacing: -0.02em;
-}
-
-.library section {
-  margin-bottom: 22px;
-}
-
-.library h2 {
-  font-family: var(--font-label);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-medium);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
-  color: var(--muted);
-  margin: 0 0 8px;
-}
-
-.piece {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--legacy-radius);
-  padding: 14px 16px;
-  margin-bottom: 8px;
-  min-height: 62px;
-}
-
-.piece-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .piece-sub {
   font-family: var(--font-label);
   letter-spacing: var(--tracking-wide);
   font-size: var(--text-sm);
   color: var(--muted);
-}
-
-.piece-meta {
-  font-family: var(--font-mono);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-sm);
-}
-
-.chev {
-  font-size: var(--text-lg);
-  color: var(--line);
-}
-
-.lib-footer {
-  margin-top: 28px;
-  text-align: center;
-}
-
-.lib-footer a {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-decoration: none;
 }
 
 /* ---------- shared chrome ---------- */
@@ -929,20 +850,8 @@ button {
 
 /* ---------- library additions ---------- */
 
-.piece-row {
-  display: flex;
-  gap: 6px;
-  align-items: stretch;
-}
-
 .piece-row .piece {
   flex: 1;
-}
-
-.add-music {
-  width: 100%;
-  border-style: dashed;
-  color: var(--muted);
 }
 
 .caveats {
@@ -952,26 +861,8 @@ button {
   line-height: 1.45;
 }
 
-.catalogue-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--legacy-radius);
-  padding: 12px 14px;
-  margin-bottom: 8px;
-}
-
 .catalogue-item .piece-main {
   flex: 1;
-}
-
-.blurb {
-  font-size: var(--text-xs);
-  color: var(--muted);
-  margin-top: 3px;
-  line-height: 1.4;
 }
 
 .catalogue-item .ghost.small {
@@ -981,42 +872,10 @@ button {
   padding: 8px 12px;
 }
 
-.got {
-  color: var(--good) !important;
-  border-color: rgba(63, 185, 80, 0.4) !important;
-}
-
-.license-note {
-  text-align: center;
-  padding: 0 16px 8px;
-}
-
 /* ---------- shelf ---------- */
 
 .shelf-piece .piece-main {
   width: 100%;
-}
-
-.shelf-bar {
-  display: block;
-  height: 4px;
-  margin-top: 7px;
-  background: var(--room-sunken);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.shelf-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--legacy-accent);
-  transition: width 300ms ease-out;
-}
-
-.empty-shelf {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
 /* ---------- action menu ----------
@@ -1085,10 +944,6 @@ button {
 }
 
 /* The row is the positioning context for its own menu, and must not clip it. */
-.piece-row {
-  position: relative;
-}
-
 .when {
   color: var(--room-ink-faint);
 }

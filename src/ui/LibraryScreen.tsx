@@ -5,6 +5,7 @@ import { load, scoreOf, resetPiece } from '../progress/store';
 import { timeAgo } from '../progress/when';
 import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
 import { ActionMenu } from './ActionMenu';
+import { Button, PieceRow, Screen, Section } from './kit';
 
 interface Props {
   onPick: (piece: PlayablePiece) => void;
@@ -46,141 +47,132 @@ export function LibraryScreen({
     return [...map.entries()];
   }, [nonce]);
 
-  return (
-    <div className="library">
-      <header className="hero">
-        <h1>Library</h1>
-        <button className="ghost" onClick={onShelfView}>
-          Shelf
-        </button>
-      </header>
+  /** Shelving without playing: the "want to get to this" half of the shelf. */
+  const shelfAction = (id: string) =>
+    onShelf(id)
+      ? {
+          label: 'Take off shelf',
+          onSelect: () => {
+            removeFromShelf(id);
+            onChanged();
+          },
+        }
+      : {
+          label: 'Add to shelf',
+          onSelect: () => {
+            addToShelf(id, 'wanted');
+            onChanged();
+          },
+        };
 
+  return (
+    <Screen
+      title="Library"
+      action={
+        <Button variant="quiet" onClick={onShelfView}>
+          Shelf
+        </Button>
+      }
+    >
       {grouped.map(([level, pieces]) => (
-        <section key={level}>
-          <h2>{LEVEL_NAMES[level] ?? `Level ${level}`}</h2>
+        <Section key={level} title={LEVEL_NAMES[level] ?? `Level ${level}`}>
           {pieces.map((p) => {
             const stat = progress.pieces[p.id];
-            const shelved = onShelf(p.id);
             return (
-              <div key={p.id} className="piece-row">
-                <button className="piece" onClick={() => onPick(p)}>
-                  <span className="piece-main">
-                    <strong>{p.title}</strong>
-                    <span className="piece-sub">
-                      {p.composer}
-                      {timeAgo(stat?.lastPlayed) && (
-                        <span className="when">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
-                      )}
-                    </span>
-                  </span>
-                  <span className="piece-meta">
-                    {/* One number, over the whole piece, so it can't be inflated
-                      by stopping early and never has to show an empty slot. */}
-                    {stat ? `${Math.round(scoreOf(stat) * 100)}%` : ''}
-                    <span className="chev">›</span>
-                  </span>
-                </button>
-                {/* Shelving without playing: the "want to get to this" half of
-                  what the shelf is for. */}
-                <ActionMenu
-                  label={p.title}
-                  actions={[
-                    shelved
-                      ? {
-                          label: 'Take off shelf',
-                          onSelect: () => {
-                            removeFromShelf(p.id);
-                            onChanged();
-                          },
-                        }
-                      : {
-                          label: 'Add to shelf',
-                          onSelect: () => {
-                            addToShelf(p.id, 'wanted');
-                            onChanged();
-                          },
-                        },
-                    ...(stat
-                      ? [
-                          {
-                            label: 'Start this piece over',
-                            destructive: true,
-                            onSelect: () => {
-                              resetPiece(p.id);
-                              onChanged();
+              <PieceRow
+                key={p.id}
+                title={p.title}
+                sub={
+                  <>
+                    {p.composer}
+                    {timeAgo(stat?.lastPlayed) && (
+                      <span className="text-ink-faint">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
+                    )}
+                  </>
+                }
+                // One number over the whole piece: can't be inflated by
+                // stopping early, and never has to show an empty slot.
+                meta={stat ? `${Math.round(scoreOf(stat) * 100)}%` : undefined}
+                onClick={() => onPick(p)}
+                action={
+                  <ActionMenu
+                    label={p.title}
+                    actions={[
+                      shelfAction(p.id),
+                      ...(stat
+                        ? [
+                            {
+                              label: 'Start this piece over',
+                              destructive: true,
+                              onSelect: () => {
+                                resetPiece(p.id);
+                                onChanged();
+                              },
                             },
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </div>
+                          ]
+                        : []),
+                    ]}
+                  />
+                }
+              />
             );
           })}
-        </section>
+        </Section>
       ))}
 
-      <section>
-        <h2>Your music</h2>
-        {imported.map((p) => (
-          <div key={p.id} className="piece-row">
-            <button className="piece" onClick={() => onPick(p)}>
-              <span className="piece-main">
-                <strong>{p.title}</strong>
-                <span className="piece-sub">
+      {imported.length > 0 && (
+        <Section title="Your music">
+          {imported.map((p) => (
+            <PieceRow
+              key={p.id}
+              title={p.title}
+              sub={
+                <>
                   {p.composer}
                   {p.warnings.length > 0 &&
                     ` · ${p.warnings.length} caveat${p.warnings.length > 1 ? 's' : ''}`}
-                </span>
-              </span>
-              <span className="piece-meta">
-                <span className="chev">›</span>
-              </span>
-            </button>
-            <ActionMenu
-              label={p.title}
-              actions={[
-                onShelf(p.id)
-                  ? {
-                      label: 'Take off shelf',
+                </>
+              }
+              onClick={() => onPick(p)}
+              action={
+                <ActionMenu
+                  label={p.title}
+                  actions={[
+                    shelfAction(p.id),
+                    {
+                      label: 'Delete from library',
+                      destructive: true,
                       onSelect: () => {
+                        removeImported(p.id);
                         removeFromShelf(p.id);
                         onChanged();
                       },
-                    }
-                  : {
-                      label: 'Add to shelf',
-                      onSelect: () => {
-                        addToShelf(p.id, 'wanted');
-                        onChanged();
-                      },
                     },
-                {
-                  label: 'Delete from library',
-                  destructive: true,
-                  onSelect: () => {
-                    removeImported(p.id);
-                    removeFromShelf(p.id);
-                    onChanged();
-                  },
-                },
-              ]}
+                  ]}
+                />
+              }
             />
-          </div>
-        ))}
-        <div className="row-2">
-          <button className="ghost add-music" onClick={onBrowse}>
-            Browse music
-          </button>
-          <button className="ghost add-music" onClick={onImport}>
-            Import a file
-          </button>
-        </div>
-      </section>
+          ))}
+        </Section>
+      )}
 
-      <footer className="lib-footer">
-        <a href="/spike.html">Audio diagnostics</a>
+      <div className="flex gap-2">
+        <Button block onClick={onBrowse}>
+          Browse music
+        </Button>
+        <Button block onClick={onImport}>
+          Import a file
+        </Button>
+      </div>
+
+      <footer className="mt-7 text-center">
+        <a
+          href="/spike.html"
+          className="font-label text-xs tracking-wide text-ink-faint hover:text-ink-muted"
+        >
+          Audio diagnostics
+        </a>
       </footer>
-    </div>
+    </Screen>
   );
 }
