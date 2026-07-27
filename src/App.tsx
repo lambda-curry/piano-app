@@ -1,11 +1,20 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { LibraryScreen } from './ui/LibraryScreen';
-import { PracticeScreen } from './ui/PracticeScreen';
 import { ProgressScreen } from './ui/ProgressScreen';
 import { ImportPanel } from './ui/ImportPanel';
 import { CatalogueScreen } from './ui/CatalogueScreen';
 import { ShelfScreen } from './ui/ShelfScreen';
 import type { PlayablePiece } from './score/piece';
+
+/**
+ * The notation renderer is most of the app's JavaScript, and four of the six
+ * screens never draw a stave. Loading it with the practice screen keeps that
+ * weight off opening the app, browsing the library or reading progress — which
+ * is what someone does first, on whatever connection they have.
+ */
+const PracticeScreen = lazy(() =>
+  import('./ui/PracticeScreen').then((m) => ({ default: m.PracticeScreen })),
+);
 
 type Screen =
   | { name: 'shelf' }
@@ -23,16 +32,24 @@ export function App() {
 
   if (screen.name === 'practice') {
     return (
-      <PracticeScreen
-        // Remounting per piece keeps OSMD and the audio graph from leaking
-        // between sessions.
-        key={screen.piece.id}
-        piece={screen.piece}
-        onExit={() => {
-          refreshLibrary();
-          setScreen({ name: 'shelf' });
-        }}
-      />
+      <Suspense
+        fallback={
+          <div className="grid h-full place-items-center bg-paper font-title text-sm text-paper-ink-muted">
+            Opening the score…
+          </div>
+        }
+      >
+        <PracticeScreen
+          // Remounting per piece keeps OSMD and the audio graph from leaking
+          // between sessions.
+          key={screen.piece.id}
+          piece={screen.piece}
+          onExit={() => {
+            refreshLibrary();
+            setScreen({ name: 'shelf' });
+          }}
+        />
+      </Suspense>
     );
   }
 
