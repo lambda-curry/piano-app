@@ -105,7 +105,7 @@ export class LiteDetector {
   markAccepted(pitch: number): void {
     const level = this.lastSalience.get(pitch);
     if (level === undefined) return;
-    this.pitchHistory.set(pitch, new Array(PITCH_HISTORY).fill(level));
+    this.pitchHistory.set(pitch, Array.from({ length: PITCH_HISTORY }, () => level));
   }
 
   constructor(size = 8192) {
