@@ -64,7 +64,6 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const cursorStyle = useSetting('cursor');
   const hand = useSetting('hand');
   const showKeyboard = useSetting('keyboard');
-  const bigKeyboard = useSetting('keyboardLarge');
 
   // Everything from the microphone to a graded result. The screen decides what
   // to practise; the session decides what happened.
@@ -254,14 +253,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
             space and the place a glance goes first. Hidden while setting up,
             where there is no current note for it to point at. */}
         {showKeyboard && range && phase !== 'setup' && (
-          <div className="absolute inset-x-0 top-2 flex justify-center">
-            <Keyboard
-              range={range}
-              expected={expected}
-              fresh={freshNotes}
-              large={bigKeyboard}
-              onClick={() => setSetting('keyboardLarge', !bigKeyboard)}
-            />
+          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
+            <Keyboard range={range} expected={expected} fresh={freshNotes} />
           </div>
         )}
 

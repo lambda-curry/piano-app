@@ -32,9 +32,6 @@ interface Props {
    * you read instead of learn, which is the opposite of the point.
    */
   fresh?: number[];
-  /** Grown, for reading the letters from a music desk rather than a hand. */
-  large?: boolean;
-  onClick?: () => void;
   className?: string;
 }
 
@@ -45,7 +42,7 @@ function octaveBounds([low, high]: [number, number]): [number, number] {
   return [from, to];
 }
 
-export function Keyboard({ range, expected, fresh = [], large, onClick, className }: Props) {
+export function Keyboard({ range, expected, fresh = [], className }: Props) {
   const [from, to] = octaveBounds(range);
   const keys = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const whites = keys.filter((m) => !isBlack(m));
@@ -57,19 +54,17 @@ export function Keyboard({ range, expected, fresh = [], large, onClick, classNam
   // across a phone gives slabs that read as anything but a piano, so the width
   // comes from the height instead and the whole thing is centred at whatever
   // size that lands on.
-  const height = large ? 168 : 92;
+  // One size, big enough to read from a music desk. A tap target that only
+  // changed the size was a control to learn in exchange for very little; the
+  // size that was worth tapping for is simply the size it is.
+  const height = 140;
   const keyWidth = height / 3.2;
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      // Stops a tap here also counting as a tap on the score, which reveals the
-      // controls over the top of the thing just tapped.
-      onPointerDown={(e) => e.stopPropagation()}
-      title={large ? 'Tap to shrink' : 'Tap to enlarge'}
-      className={cx('relative block cursor-pointer select-none', className)}
+    <div
+      className={cx('relative select-none', className)}
       style={{ height, width: whites.length * keyWidth }}
+      aria-hidden
     >
       {whites.map((midi, i) => (
         <div
@@ -85,8 +80,7 @@ export function Keyboard({ range, expected, fresh = [], large, onClick, classNam
           {(wanted.has(midi) || isNew.has(midi)) && (
             <span
               className={cx(
-                'absolute inset-x-0 bottom-1 text-center font-label',
-                large ? 'text-sm' : 'text-2xs',
+                'absolute inset-x-0 bottom-1 text-center font-label text-sm',
                 wanted.has(midi) ? 'text-accent-ink' : 'text-paper-ink-muted',
               )}
             >
@@ -113,6 +107,6 @@ export function Keyboard({ range, expected, fresh = [], large, onClick, classNam
           />
         );
       })}
-    </button>
+    </div>
   );
 }

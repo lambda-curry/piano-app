@@ -22,8 +22,6 @@ export interface Settings {
   showNames: boolean;
   /** Draw the keyboard alongside the score. */
   keyboard: boolean;
-  /** Tapping it grows it, for reading the key names from further away. */
-  keyboardLarge: boolean;
   cursor: CursorStyle;
   hand: HandMode;
 }
@@ -40,7 +38,6 @@ const DEFAULTS: Settings = {
   // needs that answer is exactly the person who won't know to go looking for a
   // setting that provides it.
   keyboard: true,
-  keyboardLarge: false,
   cursor: 'spotlight',
   // Right hand first — that's how a new piece is normally approached, and
   // demanding both hands from the first note is what silently stalls practice.
@@ -61,7 +58,6 @@ function parse(raw: unknown): Settings {
     zoomIdx: Number.isInteger(v.zoomIdx) ? (v.zoomIdx as number) : DEFAULTS.zoomIdx,
     showNames: typeof v.showNames === 'boolean' ? v.showNames : DEFAULTS.showNames,
     keyboard: typeof v.keyboard === 'boolean' ? v.keyboard : DEFAULTS.keyboard,
-    keyboardLarge: typeof v.keyboardLarge === 'boolean' ? v.keyboardLarge : DEFAULTS.keyboardLarge,
     cursor: oneOf(CURSORS, v.cursor, DEFAULTS.cursor),
     hand: oneOf(HANDS, v.hand, DEFAULTS.hand),
   };
