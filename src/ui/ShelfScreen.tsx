@@ -13,6 +13,7 @@ import { rungLabel } from '../progress/scoring';
 import { timeAgo } from '../progress/when';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { ActionMenu } from './ActionMenu';
+import { Button, PieceRow, Section } from './kit';
 
 interface Props {
   onPick: (piece: PlayablePiece) => void;
@@ -50,98 +51,81 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
   );
 
   return (
-    <div className="library">
-      <header className="hero">
-        <h1>Practice</h1>
-        <button className="ghost" onClick={onProgress}>
+    <div className="mx-auto max-w-3xl px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <header className="mb-5 flex items-center justify-between">
+        <h1 className="font-title text-2xl tracking-tight">Practice</h1>
+        <Button variant="quiet" onClick={onProgress}>
           Progress
-        </button>
+        </Button>
       </header>
 
       {rescored && (
-        <div className="alert">
-          <p>
+        <div className="mb-5 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3">
+          <p className="mb-3 font-title text-sm text-ink">
             Scoring changed: a piece's score is now how much of it you can play up to speed, over
             the whole piece. Old scores couldn't be converted, so pieces re-score from your next
             play.
           </p>
-          <button
-            className="ds-btn ds-btn--sm"
+          <Button
+            size="sm"
             onClick={() => {
               acknowledgeRescore();
               setRescored(false);
             }}
           >
             Got it
-          </button>
+          </Button>
         </div>
       )}
 
       {items.length === 0 && (
-        <section className="empty-shelf">
-          <p className="hint">
+        <section className="flex flex-col gap-3">
+          <p className="font-title text-sm text-ink-muted">
             Nothing on your shelf yet. Pick something to work on and it'll appear here with your
             progress.
           </p>
           {suggestion && (
-            <button className="piece" onClick={() => onPick(suggestion)}>
-              <span className="piece-main">
-                <strong>Start with {suggestion.title}</strong>
-                <span className="piece-sub">{suggestion.composer}</span>
-              </span>
-              <span className="piece-meta">
-                <span className="chev">›</span>
-              </span>
-            </button>
+            <div className="rounded-sharp border border-room-line bg-room-raised">
+              <PieceRow
+                title={`Start with ${suggestion.title}`}
+                sub={suggestion.composer}
+                onClick={() => onPick(suggestion)}
+              />
+            </div>
           )}
-          <button className="ghost add-music" onClick={onLibrary}>
+          <Button block onClick={onLibrary}>
             Browse your library
-          </button>
+          </Button>
         </section>
       )}
 
       {working.length > 0 && (
-        <section>
-          <h2>Working on</h2>
-          {working.map(({ item, piece }) => {
-            const done = shelfProgress(item);
-            return (
-              <div key={piece.id} className="piece-row">
-                <button className="piece shelf-piece" onClick={() => onPick(piece)}>
-                  <span className="piece-main">
-                    <strong>{piece.title}</strong>
-                    <span className="piece-sub">
-                      {/* One number now, because distance travelled was never
-                          worth reporting: in wait mode the score waits, so
-                          everyone reaches the end and it only measured patience. */}
-                      {!item.stat ? (
-                        'Not started'
-                      ) : (
-                        <>
-                          {Math.round(shelfProgress(item) * 100)}%
-                          {item.stat.rung >= 0
-                            ? ` · ${rungLabel(piece.tempo, item.stat.rung)}`
-                            : ` · ${item.stat.totalNotes} notes`}
-                          {item.stat.lastFumbles > 0 && (
-                            <span className="fumble-note">
-                              {' · '}
-                              {item.stat.lastFumbles} fumbled
-                            </span>
-                          )}
-                          {timeAgo(item.stat.lastPlayed) && (
-                            <span className="when">{` · ${timeAgo(item.stat.lastPlayed)}`}</span>
-                          )}
-                        </>
-                      )}
-                    </span>
-                    <span className="shelf-bar">
-                      <span style={{ width: `${Math.round(done * 100)}%` }} />
-                    </span>
-                  </span>
-                  <span className="piece-meta">
-                    <span className="chev">›</span>
-                  </span>
-                </button>
+        <Section title="Working on">
+          {working.map(({ item, piece }) => (
+            <PieceRow
+              key={piece.id}
+              title={piece.title}
+              progress={shelfProgress(item)}
+              sub={
+                !item.stat ? (
+                  'Not started'
+                ) : (
+                  <>
+                    {Math.round(shelfProgress(item) * 100)}%
+                    {item.stat.rung >= 0
+                      ? ` · ${rungLabel(piece.tempo, item.stat.rung)}`
+                      : ` · ${item.stat.totalNotes} notes`}
+                    {item.stat.lastFumbles > 0 && (
+                      <span className="text-fumbled">{` · ${item.stat.lastFumbles} fumbled`}</span>
+                    )}
+                    {timeAgo(item.stat.lastPlayed) && (
+                      <span className="text-ink-faint">{` · ${timeAgo(item.stat.lastPlayed)}`}</span>
+                    )}
+                  </>
+                )
+              }
+              onClick={() => onPick(piece)}
+              action={
                 <ActionMenu
                   label={piece.title}
                   actions={[
@@ -162,36 +146,37 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                     },
                   ]}
                 />
-              </div>
-            );
-          })}
-        </section>
+              }
+            />
+          ))}
+        </Section>
       )}
 
       {learned.length > 0 && (
-        <section>
-          <h2>Learned</h2>
+        <Section title="Learned">
           {learned.map(({ item, piece }) => (
-            <button key={piece.id} className="piece" onClick={() => onPick(piece)}>
-              <span className="piece-main">
-                <strong>{piece.title}</strong>
-                <span className="piece-sub">
-                  {Math.round(shelfProgress(item) * 100)}% · up to speed at ♩={piece.tempo}
+            <PieceRow
+              key={piece.id}
+              title={piece.title}
+              meta={<span className="text-positive">✓</span>}
+              sub={
+                <>
+                  {Math.round(shelfProgress(item) * 100)}% · up to speed at ♪={piece.tempo}
                   {timeAgo(item.stat?.lastPlayed) && (
-                    <span className="when">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
+                    <span className="text-ink-faint">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
                   )}
-                </span>
-              </span>
-              <span className="piece-meta good-text">✓</span>
-            </button>
+                </>
+              }
+              onClick={() => onPick(piece)}
+            />
           ))}
-        </section>
+        </Section>
       )}
 
       {items.length > 0 && (
-        <button className="ghost add-music" onClick={onLibrary}>
+        <Button block className="mt-7" onClick={onLibrary}>
           Your library
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { recordPlugin } from './vite-record-plugin';
 import { readFileSync, existsSync } from 'node:fs';
@@ -27,6 +28,7 @@ const DEV_HOST = process.env.PIANO_DEV_HOST ?? '';
 export default defineConfig({
   plugins: [
     react(),
+    tailwindcss(),
     recordPlugin(),
     VitePWA({
       registerType: 'autoUpdate',

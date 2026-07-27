@@ -1,0 +1,79 @@
+/* Style entry point.
+ *
+ * Layer order is declared first and deliberately: unlayered CSS beats layered
+ * CSS, so without this the legacy stylesheet would silently win every conflict
+ * with a Tailwind utility and converted components would look unchanged for
+ * reasons nothing on screen explains.
+ *
+ * `legacy` sits between base and utilities, and both sides of that matter. Below
+ * utilities, so a converted component's classes win. Above base, so Preflight's
+ * reset doesn't strip the layout off every screen not yet converted — putting
+ * legacy first instead does exactly that, and the damage shows up on the screens
+ * you weren't looking at.
+ *
+ * The file shrinks as screens migrate and should end up holding only what
+ * utilities genuinely can't express.
+ */
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss';
+
+@import './tokens.css';
+@import './primitives.css' layer(legacy);
+@import '../styles.css' layer(legacy);
+
+/* The semantic contract, exposed to Tailwind.
+ *
+ * `inline` matters: it makes utilities emit `var(--room)` rather than baking in
+ * whatever --room happened to be at build time, which is what keeps theme
+ * switching working. The distance-based type scale relies on the same property —
+ * `text-md` resolves --text-md per element, so redeclaring it on a propped
+ * screen scales everything inside without touching a single utility.
+ */
+@theme inline {
+  --color-room: var(--room);
+  --color-room-raised: var(--room-raised);
+  --color-room-sunken: var(--room-sunken);
+  --color-room-line: var(--room-line);
+  --color-ink: var(--room-ink);
+  --color-ink-muted: var(--room-ink-muted);
+  --color-ink-faint: var(--room-ink-faint);
+
+  --color-paper: var(--paper);
+  --color-paper-line: var(--paper-line);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-ink-muted: var(--paper-ink-muted);
+
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-positive: var(--positive);
+  --color-focus: var(--focus);
+
+  --color-known: var(--mark-known);
+  --color-worked: var(--mark-worked);
+  --color-fumbled: var(--mark-fumbled);
+  --color-unplayed: var(--mark-unplayed);
+
+  --font-label: var(--font-label);
+  --font-title: var(--font-title);
+  --font-mono: var(--font-mono);
+
+  --text-2xs: var(--text-2xs);
+  --text-xs: var(--text-xs);
+  --text-sm: var(--text-sm);
+  --text-md: var(--text-md);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+
+  --tracking-wide: var(--tracking-wide);
+  --tracking-label: var(--tracking-label);
+  --tracking-caps: var(--tracking-caps);
+
+  --radius-sharp: var(--radius);
+
+  --shadow-panel: var(--shadow-panel);
+  --shadow-paper: var(--shadow-paper);
+}

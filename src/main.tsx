@@ -4,9 +4,7 @@ import { App } from './App';
 import { DesignPreview } from './design/DesignPreview';
 import { applyTheme, loadTheme } from './design/theme';
 import './design/fonts';
-import './design/tokens.css';
-import './design/primitives.css';
-import './styles.css';
+import './design/app.css';
 
 // Before the first paint, so a stored theme never shows up as a flash of the
 // default one.
