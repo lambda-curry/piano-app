@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { buildTimeline, type ScoreTimeline } from '../score/model';
-import { toMusicXML, type PieceSource } from '../score/musicxml';
+import type { PlayablePiece } from '../score/piece';
 import type { StepOutcome } from '../engine/matcher';
 
 export type SheetLayout = 'paginated' | 'scroll';
@@ -36,7 +36,7 @@ export const CURSOR_STYLES: { id: CursorStyle; label: string; blurb: string }[] 
 ];
 
 interface Props {
-  piece: PieceSource;
+  piece: PlayablePiece;
   layout: SheetLayout;
   /**
    * Size adjustment *relative* to an auto-fit baseline. The baseline scales the
@@ -307,7 +307,7 @@ export function SheetMusic({ piece, layout, zoom, cursorStyle, outcomes, cursorS
     rules.CompactMode = layout === 'scroll';
 
     instance
-      .load(toMusicXML(piece))
+      .load(piece.xml)
       .then(() => {
         if (cancelled) return;
         applyZoom(instance);

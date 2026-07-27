@@ -1,11 +1,16 @@
 import { useMemo } from 'react';
-import { LIBRARY } from '../score/library';
-import type { PieceSource } from '../score/musicxml';
+import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
+import { removeImported } from '../score/importer';
 import { load } from '../progress/store';
 
 interface Props {
-  onPick: (piece: PieceSource) => void;
+  onPick: (piece: PlayablePiece) => void;
   onProgress: () => void;
+  onImport: () => void;
+  /** Called after the library changes on this screen, so the list rebuilds. */
+  onChanged: () => void;
+  /** Bumped by the parent after an import so the list rebuilds. */
+  nonce: number;
 }
 
 const LEVEL_NAMES: Record<number, string> = {
@@ -15,18 +20,20 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Stretching',
 };
 
-export function LibraryScreen({ onPick, onProgress }: Props) {
-  const progress = useMemo(() => load(), []);
+export function LibraryScreen({ onPick, onProgress, onImport, onChanged, nonce }: Props) {
+  const progress = useMemo(() => load(), [nonce]);
+  const imported = useMemo(() => importedPieces(), [nonce]);
 
   const grouped = useMemo(() => {
-    const map = new Map<number, PieceSource[]>();
-    for (const p of [...LIBRARY].sort((a, b) => a.level - b.level)) {
-      const list = map.get(p.level) ?? [];
+    const map = new Map<number, PlayablePiece[]>();
+    for (const p of bundledPieces().sort((a, b) => (a.level ?? 0) - (b.level ?? 0))) {
+      const level = p.level ?? 0;
+      const list = map.get(level) ?? [];
       list.push(p);
-      map.set(p.level, list);
+      map.set(level, list);
     }
     return [...map.entries()];
-  }, []);
+  }, [nonce]);
 
   return (
     <div className="library">
@@ -64,6 +71,39 @@ export function LibraryScreen({ onPick, onProgress }: Props) {
           })}
         </section>
       ))}
+
+      <section>
+        <h2>Your music</h2>
+        {imported.map((p) => (
+          <div key={p.id} className="piece-row">
+            <button className="piece" onClick={() => onPick(p)}>
+              <span className="piece-main">
+                <strong>{p.title}</strong>
+                <span className="piece-sub">
+                  {p.composer}
+                  {p.warnings.length > 0 && ` · ${p.warnings.length} caveat${p.warnings.length > 1 ? 's' : ''}`}
+                </span>
+              </span>
+              <span className="piece-meta">
+                <span className="chev">›</span>
+              </span>
+            </button>
+            <button
+              className="remove"
+              aria-label={`Remove ${p.title}`}
+              onClick={() => {
+                removeImported(p.id);
+                onChanged();
+              }}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <button className="ghost add-music" onClick={onImport}>
+          + Add your own music
+        </button>
+      </section>
 
       <footer className="lib-footer">
         <a href="/spike.html">Audio diagnostics</a>

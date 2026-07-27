@@ -3,7 +3,7 @@ import { Listener } from '../engine/listener';
 import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine/matcher';
 import { recordSession } from '../progress/store';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
-import type { PieceSource } from '../score/musicxml';
+import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
 import { SheetMusic, CURSOR_STYLES, type CursorStyle, type SheetLayout } from './SheetMusic';
 import { useWakeLock } from './useWakeLock';
@@ -30,7 +30,7 @@ const CHROME_TIMEOUT_MS = 4000;
 const STALL_RECOVERY_MS = 2500;
 
 interface Props {
-  piece: PieceSource;
+  piece: PlayablePiece;
   onExit: () => void;
 }
 
@@ -389,6 +389,17 @@ export function PracticeScreen({ piece, onExit }: Props) {
           onReady={(t) => {
             setTimeline(t);
             timelineLen.current = t.steps.length;
+
+            // A renderer that silently discards malformed markup would leave the
+            // score short with nothing to show for it, so check the file's own
+            // count against what actually arrived.
+            const rendered = t.steps.length ? Math.max(...t.steps.map((s) => s.measure)) : 0;
+            if (piece.declaredMeasures && rendered && rendered < piece.declaredMeasures) {
+              setError(
+                `Only ${rendered} of this score's ${piece.declaredMeasures} bars could be read — ` +
+                  'the rest of the file may be malformed.',
+              );
+            }
             (window as unknown as Record<string, unknown>).__timeline = t;
           }}
           onError={setError}
@@ -447,6 +458,14 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
       {phase === 'setup' && (
         <div className="panel">
+          {/* Repeated here, not just at import: this is the moment the caveat
+              actually bites, and an unexplained stall is the failure this app
+              works hardest to avoid. */}
+          {piece.warnings.length > 0 && (
+            <p className="caveats">
+              {piece.warnings.map((w) => `${w.feature}: ${w.effect}`).join(' · ')}
+            </p>
+          )}
           <div className="rail-head">
             <strong>{piece.title}</strong>
             <button className="ghost" onClick={onExit}>
