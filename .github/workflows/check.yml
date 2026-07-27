@@ -27,6 +27,11 @@ jobs:
       # default and that nothing here needs at check time.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # Playwright's browser is downloaded rather than installed by the package,
+      # and --ignore-scripts skips the hook that would fetch it. On a persistent
+      # runner this is a no-op after the first run.
+      - run: pnpm exec playwright install --with-deps chromium
+
       - run: pnpm check
 
       # Catches the things a typecheck can't: the catalogue compiling, and every

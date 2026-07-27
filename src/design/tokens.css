@@ -180,9 +180,13 @@
   --focus: #e8b48c;
 
   --mark-known: #1a1512;
-  --mark-worked: #8a7d67;
+  /* Lighter than the red pencil, not merely a different hue. The two were
+     within 1.36:1 of each other, so anything reading them by luminance —
+     a glance, a dim room, red-green colour blindness — saw one mark. */
+  --mark-worked: #9c9282;
   --mark-fumbled: #b3462f;
-  --mark-unplayed: #d8cdb6;
+  /* A hairline, but one that survives being read from 70cm. */
+  --mark-unplayed: #c6b99c;
 
   /* Printed matter, not software. Corners this sharp are load-bearing. */
   --radius: 2px;
