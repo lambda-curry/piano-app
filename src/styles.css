@@ -1,16 +1,24 @@
 /* Phone-first, read from a piano bench: large touch targets, high contrast, and
    a light sheet-music area because notation is far more legible dark-on-light. */
 
+/* The old names, now aliases onto the semantic contract in design/tokens.css.
+ *
+ * Screens migrate to the `ds-` primitives one at a time, but they all shared
+ * these nine variables — so pointing them at the tokens themes the whole app in
+ * one step rather than leaving half of it on a dead palette for however long the
+ * markup takes. Nothing here should gain a literal colour again; when a screen
+ * is converted its rules leave this file entirely.
+ */
 :root {
-  --bg: #0e1116;
-  --panel: #171c24;
-  --line: #262e3a;
-  --text: #e6edf3;
-  --muted: #7d8794;
-  --legacy-accent: #4b9fff;
-  --good: #3fb950;
-  --bad: #f85149;
-  --legacy-radius: 12px;
+  --bg: var(--room);
+  --panel: var(--room-raised);
+  --line: var(--room-line);
+  --text: var(--room-ink);
+  --muted: var(--room-ink-muted);
+  --legacy-accent: var(--accent);
+  --good: var(--positive);
+  --bad: var(--mark-fumbled);
+  --legacy-radius: var(--radius);
 }
 
 * {
@@ -28,11 +36,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font:
-    16px/1.5 ui-sans-serif,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-title);
+  font-size: 16px;
+  line-height: var(--leading-normal);
   overscroll-behavior: none;
 }
 
@@ -70,9 +76,11 @@ button {
 }
 
 .library h2 {
-  font-size: 12px;
+  font-family: var(--font-label);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   color: var(--muted);
   margin: 0 0 8px;
 }
@@ -98,11 +106,14 @@ button {
 }
 
 .piece-sub {
+  font-family: var(--font-label);
+  letter-spacing: var(--tracking-wide);
   font-size: 13px;
   color: var(--muted);
 }
 
 .piece-meta {
+  font-family: var(--font-mono);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -147,6 +158,8 @@ button {
 }
 
 .bar-title span {
+  font-family: var(--font-label);
+  letter-spacing: var(--tracking-wide);
   font-size: 12px;
   color: var(--muted);
 }
@@ -157,6 +170,8 @@ button {
 }
 
 .counter {
+  font-family: var(--font-label);
+  letter-spacing: var(--tracking-wide);
   font-size: 13px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -188,7 +203,7 @@ button {
 
 .primary {
   background: var(--legacy-accent);
-  color: #fff;
+  color: var(--accent-ink);
   font-weight: 600;
   border-radius: 10px;
   padding: 16px;
@@ -210,6 +225,8 @@ button {
 }
 
 .hint {
+  font-family: var(--font-label);
+  letter-spacing: var(--tracking-wide);
   font-size: 13px;
   color: var(--muted);
   margin: 0 0 12px;
@@ -219,8 +236,8 @@ button {
   margin: 10px 12px;
   padding: 12px;
   border-radius: 10px;
-  background: rgba(248, 81, 73, 0.14);
-  border: 1px solid rgba(248, 81, 73, 0.4);
+  background: color-mix(in srgb, var(--mark-fumbled) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mark-fumbled) 40%, transparent);
   color: var(--bad);
   font-size: 14px;
 }
@@ -242,7 +259,7 @@ button {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #fbfbfa;
+  background: var(--paper);
 }
 
 .hud-progress {
@@ -270,7 +287,7 @@ button {
   gap: 8px;
   padding: 5px 10px;
   border-radius: 20px;
-  background: rgba(14, 17, 22, 0.06);
+  background: color-mix(in srgb, var(--paper-ink) 6%, transparent);
   pointer-events: none;
 }
 
@@ -278,7 +295,7 @@ button {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #c3ccd6;
+  background: var(--paper-line);
   transition: background 150ms;
 }
 
@@ -289,7 +306,7 @@ button {
 .hud-names {
   font-size: 15px;
   font-weight: 700;
-  color: #33404f;
+  color: var(--paper-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -299,7 +316,7 @@ button {
   left: 50%;
   transform: translateX(-50%);
   font-size: 11px;
-  color: #aab3bd;
+  color: var(--paper-ink-muted);
   pointer-events: none;
   letter-spacing: 0.04em;
 }
@@ -314,7 +331,7 @@ button {
   gap: 6px;
   padding: 7px;
   border-radius: 14px;
-  background: rgba(20, 25, 33, 0.93);
+  background: color-mix(in srgb, var(--room-raised) 93%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
   transform: translateY(calc(100% + 16px));
@@ -343,7 +360,7 @@ button {
 
 .chrome-btn.on {
   background: var(--legacy-accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 .chrome-btn:disabled {
@@ -362,7 +379,7 @@ button {
   font-size: 88px;
   font-weight: 700;
   color: var(--legacy-accent);
-  background: rgba(251, 251, 250, 0.82);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
   pointer-events: none;
 }
 
@@ -380,7 +397,7 @@ button {
 .seg {
   display: flex;
   gap: 6px;
-  background: #0a0d12;
+  background: var(--room-sunken);
   border-radius: 11px;
   padding: 4px;
 }
@@ -395,7 +412,7 @@ button {
 
 .seg button.on {
   background: var(--legacy-accent);
-  color: #fff;
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -452,7 +469,7 @@ button {
 
 .sheet {
   flex: 1;
-  background: #fbfbfa;
+  background: var(--paper);
   position: relative;
   min-height: 0;
 }
@@ -542,7 +559,7 @@ button {
   display: grid;
   place-items: center;
   color: var(--muted);
-  background: #fbfbfa;
+  background: var(--paper);
 }
 
 .panel-bottom {
@@ -615,7 +632,7 @@ button {
 
 .meter {
   height: 8px;
-  background: #0a0d12;
+  background: var(--room-sunken);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -703,7 +720,7 @@ button {
 .weak-bar {
   flex: 1;
   height: 6px;
-  background: #0a0d12;
+  background: var(--room-sunken);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -798,7 +815,7 @@ button {
 
 .hud-rec {
   font-size: 11px;
-  color: #7a6a2f;
+  color: var(--mark-worked);
   font-variant-numeric: tabular-nums;
   max-width: 190px;
   overflow: hidden;
@@ -814,10 +831,10 @@ button {
 }
 
 .tally-wrong {
-  color: #e5484d;
+  color: var(--mark-fumbled);
 }
 .tally-corrected {
-  color: #e0a109;
+  color: var(--mark-worked);
 }
 .tally-missed {
   color: var(--muted);
@@ -845,7 +862,7 @@ button {
 }
 
 .import code {
-  background: #0a0d12;
+  background: var(--room-sunken);
   padding: 1px 5px;
   border-radius: 4px;
   font-size: 12px;
@@ -864,7 +881,7 @@ button {
   padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #0a0d12;
+  background: var(--room-sunken);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -968,7 +985,7 @@ button {
   display: block;
   height: 4px;
   margin-top: 7px;
-  background: #0a0d12;
+  background: var(--room-sunken);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -1027,7 +1044,7 @@ button {
   padding: 5px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #1b212b;
+  background: var(--room-raised);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
@@ -1057,9 +1074,9 @@ button {
 }
 
 .when {
-  color: #5f6874;
+  color: var(--room-ink-faint);
 }
 
 .fumble-note {
-  color: #b06a5c;
+  color: var(--mark-fumbled);
 }

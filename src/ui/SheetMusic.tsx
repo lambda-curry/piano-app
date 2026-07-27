@@ -73,21 +73,33 @@ const FIT_TARGET = 0.62;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-const CURRENT_COLOUR = '#1f7ae0';
+/**
+ * Read a design token as a literal colour.
+ *
+ * OSMD writes colours into SVG attributes, so it cannot be handed a `var()` —
+ * the value has to be resolved at paint time. Read on each render rather than
+ * captured at import, so switching theme repaints the score in the new palette
+ * instead of stranding the notation in the old one.
+ */
+const token = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+const currentColour = () => token('--accent', '#c9a678');
 /** Played notes recede rather than disappear — the eye should be pulled forward. */
-const PLAYED_COLOUR = '#a8b2bd';
+const playedColour = () => token('--mark-known', '#1a1512');
 
 /**
  * Colour per outcome. A fumble left behind and a fumble later repaired should
  * not look the same — the second is progress, and the score is the natural place
  * to see where the hard bits were.
  */
-const OUTCOME_COLOUR: Record<StepOutcome, string> = {
-  correct: PLAYED_COLOUR,
-  wrong: '#e5484d',
-  corrected: '#e0a109',
-  missed: '#c9d1d9',
-};
+const outcomeColour = (outcome: StepOutcome): string =>
+  ({
+    correct: playedColour(),
+    wrong: token('--mark-fumbled', '#b3462f'),
+    corrected: token('--mark-worked', '#8a7d67'),
+    missed: token('--mark-unplayed', '#d8cdb6'),
+  })[outcome];
 
 /**
  * Time constant for the scroll follower. Smaller feels tighter but twitchier;
@@ -215,8 +227,8 @@ export function SheetMusic({
       if (!box) return;
 
       // 'bar' is the untouched baseline: the band alone carries the position.
-      const colour = cursorStyle === 'bar' ? null : CURRENT_COLOUR;
-      const played = cursorStyle === 'bar' ? null : PLAYED_COLOUR;
+      const colour = cursorStyle === 'bar' ? null : currentColour();
+      const played = cursorStyle === 'bar' ? null : playedColour();
 
       if (reset) {
         box.querySelectorAll('.note-current, .note-played').forEach((el) => {
@@ -234,7 +246,7 @@ export function SheetMusic({
       for (const el of currentEls.current) {
         el.classList.remove('note-current');
         el.classList.add('note-played');
-        tint(el, played === null ? null : OUTCOME_COLOUR[leaving ?? 'correct']);
+        tint(el, played === null ? null : outcomeColour(leaving ?? 'correct'));
       }
 
       const next: SVGGElement[] = [];
@@ -309,8 +321,15 @@ export function SheetMusic({
       renderSingleHorizontalStaffline: layout === 'scroll',
       // The sheet area is deliberately light — notation is far more legible
       // dark-on-light — so the music must be dark, not the app's text colour.
-      defaultColorMusic: '#12161c',
-      cursorsOptions: [{ type: 0, color: '#4b9fff', alpha: 0.35, follow: layout === 'paginated' }],
+      defaultColorMusic: token('--paper-ink', '#1a1512'),
+      cursorsOptions: [
+        {
+          type: 0,
+          color: token('--accent', '#c9a678'),
+          alpha: 0.35,
+          follow: layout === 'paginated',
+        },
+      ],
     });
 
     // OSMD lays out a full printed page, leaving a tall blank region below the
@@ -380,7 +399,7 @@ export function SheetMusic({
     for (const [step, els] of stepEls.current) {
       const outcome = outcomes.get(step);
       if (!outcome) continue;
-      for (const el of els) tint(el, OUTCOME_COLOUR[outcome]);
+      for (const el of els) tint(el, outcomeColour(outcome));
     }
   }, [outcomes, cursorStyle]);
 

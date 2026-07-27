@@ -135,6 +135,7 @@
  *   --paper-edge                           where paper meets room
  *
  *   --accent, --accent-ink, --accent-soft  current position, primary action
+ *   --positive                             confirmation: learned, heard, done
  *   --focus                                keyboard focus ring
  *
  *   The four marks. These are the app's vocabulary for how a note went, and
@@ -172,6 +173,7 @@
   --accent: #c9a678;
   --accent-ink: #1a1512;
   --accent-soft: rgba(201, 166, 120, 0.16);
+  --positive: #7f9455;
   --focus: #e8b48c;
 
   --mark-known: #1a1512;
@@ -211,6 +213,7 @@
   --accent: #8d5a24;
   --accent-ink: #fbf7ec;
   --accent-soft: rgba(141, 90, 36, 0.12);
+  --positive: #4f6b32;
   --focus: #8d5a24;
 
   --mark-known: #1a1512;
