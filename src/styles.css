@@ -61,209 +61,11 @@ button {
 
 /* ---------- shared chrome ---------- */
 
-.counter {
-  font-family: var(--font-label);
-  letter-spacing: var(--tracking-wide);
-  font-size: var(--text-sm);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.ghost {
-  font-family: var(--font-label);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  min-height: var(--hit-target);
-  color: var(--text);
-}
-
-.primary {
-  font-family: var(--font-label);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  font-size: var(--text-md);
-  background: var(--legacy-accent);
-  color: var(--accent-ink);
-  border-radius: var(--radius);
-  padding: 16px;
-  min-height: 56px;
-  width: 100%;
-}
-
-.primary:disabled {
-  opacity: 0.5;
-}
-
-.hint {
-  font-family: var(--font-label);
-  letter-spacing: var(--tracking-wide);
-  font-size: var(--text-sm);
-  color: var(--muted);
-  margin: 0 0 12px;
-}
-
-.alert {
-  margin: 10px 12px;
-  padding: 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--mark-fumbled) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--mark-fumbled) 40%, transparent);
-  color: var(--bad);
-  font-size: var(--text-sm);
-}
-
 /* ---------- practice ---------- */
 
 /* The music is the interface. Controls float above it so revealing them never
    reflows the score — a mid-practice relayout would lose her place. */
-.stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: var(--paper);
-}
-
-.hud-progress {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: rgba(0, 0, 0, 0.08);
-  pointer-events: none;
-}
-
-.hud-progress > div {
-  height: 100%;
-  background: var(--legacy-accent);
-  transition: width 200ms ease-out;
-}
-
-.hud-status {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--paper-ink) 6%, transparent);
-  pointer-events: none;
-}
-
-.hud-status .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--paper-line);
-  transition: background 150ms;
-}
-
-.hud-status.hearing .dot {
-  background: var(--good);
-}
-
-.hud-names {
-  font-size: var(--text-md);
-  font-weight: 700;
-  color: var(--paper-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.tap-hint {
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: var(--text-2xs);
-  color: var(--paper-ink-muted);
-  pointer-events: none;
-  letter-spacing: 0.04em;
-}
-
-.chrome {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--room-raised) 93%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
-  transform: translateY(calc(100% + 16px));
-  opacity: 0;
-  transition:
-    transform 200ms ease-out,
-    opacity 160ms;
-  pointer-events: none;
-}
-
-.chrome.up {
-  transform: translateY(0);
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.chrome-btn {
-  font-family: var(--font-label);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  flex: 0 0 auto;
-  min-height: var(--hit-target);
-  padding: 8px 13px;
-  border-radius: 9px;
-  font-size: var(--text-sm);
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.chrome-btn.on {
-  background: var(--legacy-accent);
-  color: var(--accent-ink);
-}
-
-.chrome-btn:disabled {
-  opacity: 0.35;
-}
-
-.chrome-gap {
-  flex: 1;
-}
-
-.countdown {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 88px;
-  font-weight: 700;
-  color: var(--legacy-accent);
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  pointer-events: none;
-}
-
 /* ---------- setup / result panel ---------- */
-
-.setup-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
 
 .setup-row .ghost.small {
   flex: 1;
@@ -272,42 +74,8 @@ button {
   padding: 8px 12px;
 }
 
-.stepper {
-  display: flex;
-  gap: 4px;
-}
-
-.stepper button {
-  min-width: 48px;
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  font-size: var(--text-sm);
-  color: var(--text);
-}
-
 .stepper button:disabled {
   opacity: 0.35;
-}
-
-.cursor-pick {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-
-.cursor-pick button {
-  min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-.cursor-pick button.on {
-  border-color: var(--legacy-accent);
-  background: rgba(75, 159, 255, 0.14);
-  color: var(--text);
 }
 
 .sheet {
@@ -411,22 +179,6 @@ button {
   padding: 14px 14px calc(16px + env(safe-area-inset-bottom));
 }
 
-.mode-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.chip {
-  flex: 1;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 8px;
-  min-height: 48px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 .chip.on {
   border-color: var(--legacy-accent);
   color: var(--text);
@@ -460,13 +212,6 @@ button {
   color: var(--muted);
   margin-bottom: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--line);
 }
 
 .dot.on {
@@ -518,21 +263,6 @@ button {
   .practice.is-playing .panel {
     display: none;
   }
-}
-
-.rec-on {
-  border-color: var(--bad) !important;
-  color: var(--bad) !important;
-}
-
-.hud-rec {
-  font-size: var(--text-2xs);
-  color: var(--mark-worked);
-  font-variant-numeric: tabular-nums;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- import ---------- */
@@ -662,14 +392,6 @@ button {
 }
 
 /* The row is the positioning context for its own menu, and must not clip it. */
-.when {
-  color: var(--room-ink-faint);
-}
-
-.fumble-note {
-  color: var(--mark-fumbled);
-}
-
 /* ---------- tempo ladder ---------- */
 
 /* The ladder is four options, so the labels have to stay short — a metronome

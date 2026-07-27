@@ -55,6 +55,8 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-positive: var(--positive);
+  --color-chrome: var(--chrome);
+  --color-chrome-ink: var(--chrome-ink);
   --color-focus: var(--focus);
 
   --color-known: var(--mark-known);

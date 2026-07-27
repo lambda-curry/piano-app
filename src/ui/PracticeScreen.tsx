@@ -40,6 +40,24 @@ interface Props {
 
 type Phase = 'setup' | 'arming' | 'countdown' | 'playing' | 'done';
 
+function ChromeButton({
+  on,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { on?: boolean }) {
+  return (
+    <button
+      className={cx(
+        'min-h-11 shrink-0 cursor-pointer rounded-sharp px-3 font-label text-xs font-medium',
+        'uppercase tracking-label transition-colors disabled:opacity-35',
+        on
+          ? 'bg-accent text-accent-ink'
+          : 'bg-chrome-ink/10 text-chrome-ink hover:bg-chrome-ink/20',
+      )}
+      {...rest}
+    />
+  );
+}
+
 export function PracticeScreen({ piece, onExit }: Props) {
   const [phase, setPhase] = useState<Phase>('setup');
   const [mode, setMode] = useState<Mode>('wait');
@@ -432,7 +450,13 @@ export function PracticeScreen({ piece, onExit }: Props) {
     >
       {/* Full-bleed music. During play the chrome floats above it, so revealing
           controls never reflows the score. */}
-      <div className="stage" onPointerDown={playing ? revealChrome : undefined}>
+      {/* The music is the interface. Everything else floats over it so that
+          revealing a control never reflows the score — a mid-practice relayout
+          loses her place on the page. */}
+      <div
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper"
+        onPointerDown={playing ? revealChrome : undefined}
+      >
         <SheetMusic
           piece={piece}
           layout={layout}
@@ -461,61 +485,84 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
         {playing && (
           <>
-            <div className="hud-progress">
-              <div style={{ width: `${progress * 100}%` }} />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-paper-ink/10">
+              <div
+                className="h-full bg-accent transition-[width] duration-200 ease-out"
+                style={{ width: `${progress * 100}%` }}
+              />
             </div>
 
-            <div className={`hud-status ${gateOpen ? 'hearing' : ''}`}>
-              <span className="dot" />
+            <div className="pointer-events-none absolute right-3 top-2.5 flex items-center gap-2 rounded-full bg-paper-ink/6 px-2.5 py-1">
+              {/* Whether the app can hear the room at all, parked where it can be
+                  caught peripherally rather than looked at. */}
+              <span
+                className={cx(
+                  'size-2 rounded-full transition-colors',
+                  gateOpen ? 'bg-positive' : 'bg-paper-line',
+                )}
+              />
               {showNames && expected.length > 0 && (
-                <span className="hud-names">{expected.map(midiToName).join(' ')}</span>
+                <span className="font-mono text-sm font-medium tabular-nums text-paper-ink">
+                  {expected.map(midiToName).join(' ')}
+                </span>
               )}
               {/* Visible while playing, not just before and after: a recording
                   that silently isn't reaching the server costs a whole take. */}
-              {import.meta.env.DEV && recordNote && <span className="hud-rec">{recordNote}</span>}
+              {import.meta.env.DEV && recordNote && (
+                <span className="font-label text-2xs tracking-wide text-fumbled">{recordNote}</span>
+              )}
             </div>
 
-            <div className={`chrome ${chromeUp ? 'up' : ''}`}>
-              <button className="chrome-btn" onClick={() => void stop().then(onExit)}>
-                Exit
-              </button>
-              <button className="chrome-btn" onClick={restart}>
-                Restart
-              </button>
-              <span className="chrome-gap" />
-              <button
-                className="chrome-btn"
-                onClick={() => setZoom(zoomIdx - 1)}
-                disabled={zoomIdx === 0}
-              >
+            <div
+              className={cx(
+                'absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-lg p-1.5',
+                'bg-chrome shadow-panel backdrop-blur-sm',
+                'transition-[transform,opacity] duration-200 ease-out',
+                chromeUp
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-[calc(100%+1rem)] opacity-0',
+              )}
+            >
+              <ChromeButton onClick={() => void stop().then(onExit)}>Exit</ChromeButton>
+              <ChromeButton onClick={restart}>Restart</ChromeButton>
+              <span className="flex-1" />
+              <ChromeButton onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
                 A−
-              </button>
-              <button
-                className="chrome-btn"
+              </ChromeButton>
+              <ChromeButton
                 onClick={() => setZoom(zoomIdx + 1)}
                 disabled={zoomIdx === ZOOM_STEPS.length - 1}
               >
                 A+
-              </button>
-              <button className={`chrome-btn ${showNames ? 'on' : ''}`} onClick={toggleNames}>
+              </ChromeButton>
+              <ChromeButton on={showNames} onClick={toggleNames}>
                 Names
-              </button>
-              <button
-                className="chrome-btn"
-                onClick={() => finish(matcher.current?.allResults ?? [])}
-              >
+              </ChromeButton>
+              <ChromeButton onClick={() => finish(matcher.current?.allResults ?? [])}>
                 Finish
-              </button>
+              </ChromeButton>
             </div>
 
-            {!chromeUp && <div className="tap-hint">tap for controls</div>}
+            {!chromeUp && (
+              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 font-label text-2xs tracking-wide text-paper-ink-muted">
+                tap for controls
+              </div>
+            )}
           </>
         )}
 
-        {phase === 'countdown' && <div className="countdown">{countdown}</div>}
+        {phase === 'countdown' && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center bg-paper/85 font-mono text-8xl font-light text-accent">
+            {countdown}
+          </div>
+        )}
       </div>
 
-      {error && <div className="alert">{error}</div>}
+      {error && (
+        <div className="m-3 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3 font-title text-sm text-fumbled">
+          {error}
+        </div>
+      )}
 
       {phase === 'setup' && (
         <Panel>
@@ -622,42 +669,46 @@ export function PracticeScreen({ piece, onExit }: Props) {
                 ))}
               </div>
 
-              <div className="setup-row">
-                <button className="ghost small" onClick={toggleLayout}>
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1" onClick={toggleLayout}>
                   {layout === 'scroll' ? 'One long line' : 'Wrapped lines'}
-                </button>
-                <div className="stepper">
-                  <button onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
+                </Button>
+                <div className="flex shrink-0 gap-1">
+                  <Button size="sm" onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
                     A−
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="sm"
                     onClick={() => setZoom(zoomIdx + 1)}
                     disabled={zoomIdx === ZOOM_STEPS.length - 1}
                   >
                     A+
-                  </button>
+                  </Button>
                 </div>
               </div>
             </>
           )}
 
           {import.meta.env.DEV && (
-            <div className="setup-row">
-              <button
-                className={recordOn ? 'ghost small rec-on' : 'ghost small'}
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                className="flex-1"
+                variant={recordOn ? 'danger' : 'default'}
                 onClick={() => setRecordOn((v) => !v)}
               >
                 {recordOn ? '● Recording' : 'Record (dev)'}
-              </button>
-              <button
-                className="ghost small"
+              </Button>
+              <Button
+                size="sm"
+                className="flex-1"
                 onClick={() => {
                   setRecordNote('Testing…');
                   void SessionRecorder.testConnection().then(setRecordNote);
                 }}
               >
                 Test link
-              </button>
+              </Button>
             </div>
           )}
           {recordNote && <p className="font-title text-xs text-ink-muted">{recordNote}</p>}

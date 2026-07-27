@@ -136,6 +136,7 @@
  *
  *   --accent, --accent-ink, --accent-soft  current position, primary action
  *   --positive                             confirmation: learned, heard, done
+ *   --chrome, --chrome-ink                 the control bar floating on the score
  *   --focus                                keyboard focus ring
  *
  *   The four marks. These are the app's vocabulary for how a note went, and
@@ -174,6 +175,8 @@
   --accent-ink: #1a1512;
   --accent-soft: rgba(201, 166, 120, 0.16);
   --positive: #7f9455;
+  --chrome: rgba(26, 21, 18, 0.94);
+  --chrome-ink: #f2ebda;
   --focus: #e8b48c;
 
   --mark-known: #1a1512;
@@ -214,6 +217,11 @@
   --accent-ink: #fbf7ec;
   --accent-soft: rgba(141, 90, 36, 0.12);
   --positive: #4f6b32;
+  /* Dark even in the light theme. The bar sits ON the paper, and a light bar on
+     light paper has no edge — it has to read as an object laid over the music,
+     the way a video player's controls do. */
+  --chrome: rgba(36, 28, 21, 0.92);
+  --chrome-ink: #f4efe4;
   --focus: #8d5a24;
 
   --mark-known: #1a1512;
