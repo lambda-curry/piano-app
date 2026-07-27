@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { exportBackup, importBackup, load, weakNotes } from '../progress/store';
 import { midiToName } from '../audio/lite';
 import { applyTheme, loadTheme, THEMES, type ThemeId } from '../design/theme';
+import { Button, Meter, Screen, Section, Segmented, Stat } from './kit';
 
 interface Props {
   onBack: () => void;
@@ -33,91 +34,82 @@ export function ProgressScreen({ onBack }: Props) {
   };
 
   return (
-    <div className="progress">
-      <header className="bar">
-        <button className="ghost" onClick={onBack}>
+    <Screen
+      title="Progress"
+      action={
+        <Button variant="quiet" onClick={onBack}>
           ‹ Library
-        </button>
-        <div className="bar-title">
-          <strong>Progress</strong>
-        </div>
-        <div className="bar-right" />
-      </header>
-
-      <div className="stat-row">
-        <div className="stat">
-          <span className="big">{data.totalSessions}</span>
-          <span className="label">sessions</span>
-        </div>
-        <div className="stat">
-          <span className="big">{data.totalNotesPlayed}</span>
-          <span className="label">notes played</span>
-        </div>
-        <div className="stat">
-          <span className="big">{Object.keys(data.notes).length}</span>
-          <span className="label">notes seen</span>
-        </div>
+        </Button>
+      }
+    >
+      <div className="mb-6 flex gap-2">
+        <Stat value={data.totalSessions} label="sessions" />
+        <Stat value={data.totalNotesPlayed} label="notes played" />
+        <Stat value={Object.keys(data.notes).length} label="notes seen" />
       </div>
 
-      <section>
-        <h2>Notes to work on</h2>
+      <Section title="Notes to work on">
         {weak.length === 0 ? (
-          <p className="hint">
+          <p className="p-4 font-title text-sm text-ink-muted">
             Play a few pieces and the notes you find hardest will show up here.
           </p>
         ) : (
-          <div className="weak-list">
-            {weak.map((w) => (
-              <div key={w.pitch} className="weak">
-                <span className="weak-note">{midiToName(w.pitch)}</span>
-                <div className="weak-bar">
-                  <div style={{ width: `${Math.round(w.accuracy * 100)}%` }} />
-                </div>
-                <span className="weak-pct">{Math.round(w.accuracy * 100)}%</span>
-                <span className="weak-hes">{(w.meanHesitationMs / 1000).toFixed(1)}s</span>
-              </div>
-            ))}
-          </div>
+          weak.map((w) => (
+            <div
+              key={w.pitch}
+              className="grid grid-cols-[4ch_1fr_auto_auto] items-center gap-3 border-b border-room-line px-4 py-3 last:border-b-0"
+            >
+              <span className="font-mono text-sm text-ink">{midiToName(w.pitch)}</span>
+              <Meter value={w.accuracy} />
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
+                {Math.round(w.accuracy * 100)}%
+              </span>
+              {/* Speed sits beside accuracy because a note played right after two
+                  seconds of hunting isn't learned, it's being worked out. */}
+              <span className="w-10 text-right font-mono text-xs tabular-nums text-ink-faint">
+                {(w.meanHesitationMs / 1000).toFixed(1)}s
+              </span>
+            </div>
+          ))
         )}
-      </section>
+      </Section>
 
-      <section>
-        <h2>Appearance</h2>
-        <p className="hint">
+      <section className="mb-6">
+        <h2 className="mb-2 font-label text-2xs font-medium uppercase tracking-caps text-ink-muted">
+          Appearance
+        </h2>
+        <p className="mb-3 font-title text-sm leading-normal text-ink-muted">
           The score stays on paper either way — notation is far more legible dark on light. This
           changes the room around it.
         </p>
-        <div className="seg">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              className={theme === t.id ? 'on' : ''}
-              onClick={() => {
-                setTheme(t.id);
-                applyTheme(t.id);
-              }}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Theme"
+          value={theme}
+          onChange={(id) => {
+            setTheme(id);
+            applyTheme(id);
+          }}
+          options={THEMES.map((t) => ({ value: t.id, label: t.name }))}
+        />
       </section>
 
       <section>
-        <h2>Backup</h2>
-        <p className="hint">
+        <h2 className="mb-2 font-label text-2xs font-medium uppercase tracking-caps text-ink-muted">
+          Backup
+        </h2>
+        <p className="mb-3 font-title text-sm leading-normal text-ink-muted">
           Progress lives only on this phone. Clearing site data would erase it, so keep a copy.
         </p>
-        <div className="row-2">
-          <button className="ghost" onClick={download}>
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={download}>
             Export
-          </button>
-          <label className="ghost as-button">
+          </Button>
+          <label className="flex flex-1 min-h-(--hit-target) cursor-pointer items-center justify-center rounded-sharp border border-room-line bg-room-raised px-5 font-label text-sm font-medium uppercase tracking-label text-ink hover:border-ink-faint">
             Import
             <input type="file" accept="application/json" onChange={upload} hidden />
           </label>
         </div>
       </section>
-    </div>
+    </Screen>
   );
 }

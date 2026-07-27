@@ -61,35 +61,6 @@ button {
 
 /* ---------- shared chrome ---------- */
 
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.bar-title {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.2;
-}
-
-.bar-title span {
-  font-family: var(--font-label);
-  letter-spacing: var(--tracking-wide);
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
-.bar-right {
-  min-width: 62px;
-  text-align: right;
-}
-
 .counter {
   font-family: var(--font-label);
   letter-spacing: var(--tracking-wide);
@@ -109,21 +80,6 @@ button {
   padding: 12px 14px;
   min-height: var(--hit-target);
   color: var(--text);
-}
-
-.as-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  flex: 1;
-}
-
-.bar .ghost {
-  border: none;
-  padding: 8px 6px;
-  min-height: 0;
-  color: var(--legacy-accent);
 }
 
 .primary {
@@ -587,19 +543,7 @@ button {
   margin-bottom: 14px;
 }
 
-.big {
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------- progress ---------- */
-
-.progress {
-  padding-bottom: calc(24px + env(safe-area-inset-bottom));
-  max-width: 720px;
-  margin: 0 auto;
-}
 
 .progress section {
   padding: 0 16px;
@@ -614,68 +558,7 @@ button {
   margin: 0 0 10px;
 }
 
-.stat-row {
-  display: flex;
-  gap: 8px;
-  padding: 16px;
-}
-
-.stat {
-  flex: 1;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--legacy-radius);
-  padding: 14px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.weak-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.weak {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-
-.weak-note {
-  width: 44px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.weak-bar {
-  flex: 1;
-  height: 6px;
-  background: var(--room-sunken);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.weak-bar > div {
-  height: 100%;
-  background: var(--legacy-accent);
-}
-
 .weak-pct,
-.weak-hes {
-  font-size: var(--text-sm);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  width: 42px;
-  text-align: right;
-}
-
 /* ---------- wide / landscape ----------
    Sheet music is read left-to-right, so when the viewport is wider than it is
    tall the staff takes the full width and the controls become a narrow
@@ -740,16 +623,6 @@ button {
   color: var(--bad) !important;
 }
 
-.disclosure {
-  align-self: flex-start;
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
-  padding: 6px 2px;
-  min-height: 32px;
-}
-
 .hud-rec {
   font-size: var(--text-2xs);
   color: var(--mark-worked);
@@ -779,12 +652,6 @@ button {
 
 /* ---------- import ---------- */
 
-.import {
-  padding-bottom: calc(24px + env(safe-area-inset-bottom));
-  max-width: 720px;
-  margin: 0 auto;
-}
-
 .import section {
   padding: 0 16px;
   margin-bottom: 22px;
@@ -805,13 +672,6 @@ button {
   font-size: var(--text-xs);
 }
 
-.or {
-  text-align: center;
-  font-size: var(--text-xs);
-  color: var(--muted);
-  margin: 14px 0 8px;
-}
-
 .text-input {
   flex: 1;
   min-height: 44px;
@@ -824,26 +684,6 @@ button {
   font-size: var(--text-sm);
 }
 
-.found {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--legacy-radius);
-  padding: 12px 14px;
-}
-
-.warnings {
-  margin: 0;
-  padding-left: 18px;
-  font-size: var(--text-sm);
-  color: var(--muted);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .warnings strong {
   color: var(--text);
 }
@@ -852,13 +692,6 @@ button {
 
 .piece-row .piece {
   flex: 1;
-}
-
-.caveats {
-  margin: 0 0 10px;
-  font-size: var(--text-xs);
-  color: var(--muted);
-  line-height: 1.45;
 }
 
 .catalogue-item .piece-main {

@@ -157,10 +157,10 @@ export function LibraryScreen({
       )}
 
       <div className="flex gap-2">
-        <Button block onClick={onBrowse}>
+        <Button className="flex-1" onClick={onBrowse}>
           Browse music
         </Button>
-        <Button block onClick={onImport}>
+        <Button className="flex-1" onClick={onImport}>
           Import a file
         </Button>
       </div>
