@@ -117,7 +117,7 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                         'Not started'
                       ) : (
                         <>
-                          {Math.round(shelfProgress(item) * 100)}% of {item.stat.totalNotes} notes
+                          {Math.round(shelfProgress(item) * 100)}% · {item.stat.totalNotes} notes
                           {item.stat.lastFumbles > 0 && (
                             <span className="fumble-note">
                               {' · '}
