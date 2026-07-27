@@ -89,6 +89,18 @@ export async function fetchScore(url: string): Promise<ArrayBuffer> {
   return buffer;
 }
 
+const listeners = new Set<() => void>();
+
+/** Notified when the set of imported pieces changes, so lists can re-read. */
+export const subscribeImported = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+const changed = () => {
+  for (const l of listeners) l();
+};
+
 export function loadImported(): ImportedPiece[] {
   try {
     const raw = localStorage.getItem(KEY);
@@ -116,9 +128,11 @@ export function saveImported(piece: Omit<ImportedPiece, 'id' | 'addedAt'>): Impo
     // rather than failing mutely, since the fix is to remove a piece.
     throw new Error('no room left on this device — remove an imported piece first');
   }
+  changed();
   return saved;
 }
 
 export function removeImported(id: string): void {
   localStorage.setItem(KEY, JSON.stringify(loadImported().filter((p) => p.id !== id)));
+  changed();
 }

@@ -26,9 +26,6 @@ type Screen =
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'shelf' });
-  // Bumped whenever the set of pieces changes, so the library rebuilds its list.
-  const [libraryNonce, setLibraryNonce] = useState(0);
-  const refreshLibrary = () => setLibraryNonce((n) => n + 1);
 
   if (screen.name === 'practice') {
     return (
@@ -45,7 +42,6 @@ export function App() {
           key={screen.piece.id}
           piece={screen.piece}
           onExit={() => {
-            refreshLibrary();
             setScreen({ name: 'shelf' });
           }}
         />
@@ -58,16 +54,13 @@ export function App() {
   }
 
   if (screen.name === 'catalogue') {
-    return (
-      <CatalogueScreen onAdded={refreshLibrary} onClose={() => setScreen({ name: 'library' })} />
-    );
+    return <CatalogueScreen onAdded={() => {}} onClose={() => setScreen({ name: 'library' })} />;
   }
 
   if (screen.name === 'import') {
     return (
       <ImportPanel
         onImported={() => {
-          refreshLibrary();
           setScreen({ name: 'library' });
         }}
         onClose={() => setScreen({ name: 'library' })}
@@ -82,8 +75,7 @@ export function App() {
         onImport={() => setScreen({ name: 'import' })}
         onBrowse={() => setScreen({ name: 'catalogue' })}
         onShelfView={() => setScreen({ name: 'shelf' })}
-        onChanged={refreshLibrary}
-        nonce={libraryNonce}
+        onChanged={() => {}}
       />
     );
   }
@@ -93,8 +85,7 @@ export function App() {
       onPick={(piece) => setScreen({ name: 'practice', piece })}
       onLibrary={() => setScreen({ name: 'library' })}
       onProgress={() => setScreen({ name: 'progress' })}
-      onChanged={refreshLibrary}
-      nonce={libraryNonce}
+      onChanged={() => {}}
     />
   );
 }

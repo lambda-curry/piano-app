@@ -7,11 +7,12 @@
 // there is visible evidence of progress.
 
 import { useMemo, useState } from 'react';
-import { removeFromShelf, shelfItems, shelfProgress } from '../progress/shelf';
+import { removeFromShelf, shelfProgress, useShelf } from '../progress/shelf';
 import { acknowledgeRescore, rescoredFromV1, resetPiece } from '../progress/store';
 import { rungLabel } from '../progress/scoring';
 import { timeAgo } from '../progress/when';
-import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
+import type { PlayablePiece } from '../score/piece';
+import { usePieces } from '../score/usePieces';
 import { ActionMenu } from './ActionMenu';
 import { Button, PieceRow, Section } from './kit';
 
@@ -20,25 +21,22 @@ interface Props {
   onLibrary: () => void;
   onProgress: () => void;
   onChanged: () => void;
-  nonce: number;
 }
 
-export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }: Props) {
+export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props) {
   // Read once on mount: a shelf that appears to have emptied itself overnight
   // costs more trust than the new score can earn back.
   const [rescored, setRescored] = useState(rescoredFromV1);
 
-  const owned = useMemo(() => [...bundledPieces(), ...importedPieces()], [nonce]);
+  const owned = usePieces();
+  const shelf = useShelf();
   const items = useMemo(
     () =>
-      shelfItems()
+      shelf
         .map((item) => ({ item, piece: owned.find((p) => p.id === item.pieceId) }))
         // A piece can be removed from the library while still shelved.
-        .filter(
-          (x): x is { item: ReturnType<typeof shelfItems>[number]; piece: PlayablePiece } =>
-            !!x.piece,
-        ),
-    [nonce, owned],
+        .filter((x): x is { item: (typeof shelf)[number]; piece: PlayablePiece } => !!x.piece),
+    [shelf, owned],
   );
 
   const working = items.filter((x) => !x.item.learned);

@@ -9,6 +9,7 @@
 // synchronous access keeps the practice loop simple, and there is no schema to
 // migrate.
 
+import { useSyncExternalStore } from 'react';
 import type { StepResult } from '../engine/matcher';
 import {
   achievedRung,
@@ -149,7 +150,26 @@ function migrateV1(): ProgressData | null {
   return data;
 }
 
+/**
+ * Cached so `load()` returns the same object between changes.
+ *
+ * That stability is what lets components subscribe rather than be handed a
+ * counter to re-read on: useSyncExternalStore compares snapshots by identity,
+ * and a fresh parse on every call would loop forever.
+ */
+let cache: ProgressData | null = null;
+const listeners = new Set<() => void>();
+
+function changed(): void {
+  cache = null;
+  for (const l of listeners) l();
+}
+
 export function load(): ProgressData {
+  return (cache ??= readStored());
+}
+
+function readStored(): ProgressData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return migrateV1() ?? empty();
@@ -169,6 +189,25 @@ export function save(data: ProgressData): void {
   } catch (err) {
     console.warn('[progress] save failed', err);
   }
+  changed();
+}
+
+export const subscribeProgress = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+const subscribe = subscribeProgress;
+
+/**
+ * Progress, re-reading whenever it changes anywhere.
+ *
+ * Replaces a counter threaded down through every screen: that was manual cache
+ * invalidation, and any screen that forgot to accept it silently showed stale
+ * numbers.
+ */
+export function useProgress(): ProgressData {
+  return useSyncExternalStore(subscribe, load, load);
 }
 
 /**
@@ -310,6 +349,7 @@ export function importBackup(json: string): boolean {
 
 export function reset(): void {
   localStorage.removeItem(KEY);
+  changed();
 }
 
 /**
@@ -320,7 +360,7 @@ export function reset(): void {
  * piece went badly would throw away months of signal about the player's reading.
  */
 export function resetPiece(pieceId: string): void {
-  const data = load();
+  const data = { ...load(), pieces: { ...load().pieces } };
   delete data.pieces[pieceId];
   save(data);
 }

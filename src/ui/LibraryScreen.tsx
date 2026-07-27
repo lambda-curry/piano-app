@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
+import type { PlayablePiece } from '../score/piece';
+import { usePieces } from '../score/usePieces';
 import { removeImported } from '../score/importer';
-import { load, scoreOf, resetPiece } from '../progress/store';
+import { scoreOf, resetPiece, useProgress } from '../progress/store';
 import { timeAgo } from '../progress/when';
 import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
 import { ActionMenu } from './ActionMenu';
@@ -15,7 +16,6 @@ interface Props {
   /** Called after the library changes on this screen, so the list rebuilds. */
   onChanged: () => void;
   /** Bumped by the parent after an import so the list rebuilds. */
-  nonce: number;
 }
 
 const LEVEL_NAMES: Record<number, string> = {
@@ -25,27 +25,26 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Stretching',
 };
 
-export function LibraryScreen({
-  onPick,
-  onImport,
-  onBrowse,
-  onShelfView,
-  onChanged,
-  nonce,
-}: Props) {
-  const progress = useMemo(() => load(), [nonce]);
-  const imported = useMemo(() => importedPieces(), [nonce]);
+export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChanged }: Props) {
+  const progress = useProgress();
+  // Subscribing to the piece list is what makes an import or a deletion show up
+  // here; the two derived lists below hang off it.
+  const pieces = usePieces();
+  const imported = useMemo(() => pieces.filter((p) => p.imported), [pieces]);
 
   const grouped = useMemo(() => {
     const map = new Map<number, PlayablePiece[]>();
-    for (const p of bundledPieces().sort((a, b) => (a.level ?? 0) - (b.level ?? 0))) {
+    const bundled = pieces
+      .filter((p) => !p.imported)
+      .sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+    for (const p of bundled) {
       const level = p.level ?? 0;
       const list = map.get(level) ?? [];
       list.push(p);
       map.set(level, list);
     }
     return [...map.entries()];
-  }, [nonce]);
+  }, [pieces]);
 
   /** Shelving without playing: the "want to get to this" half of the shelf. */
   const shelfAction = (id: string) =>
@@ -74,9 +73,9 @@ export function LibraryScreen({
         </Button>
       }
     >
-      {grouped.map(([level, pieces]) => (
+      {grouped.map(([level, atLevel]) => (
         <Section key={level} title={LEVEL_NAMES[level] ?? `Level ${level}`}>
-          {pieces.map((p) => {
+          {atLevel.map((p) => {
             const stat = progress.pieces[p.id];
             return (
               <PieceRow

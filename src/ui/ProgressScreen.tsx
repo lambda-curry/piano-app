@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { exportBackup, importBackup, load, weakNotes } from '../progress/store';
+import { exportBackup, importBackup, useProgress, weakNotes } from '../progress/store';
 import { midiToName } from '../audio/lite';
 import { applyTheme, loadTheme, THEMES, type ThemeId } from '../design/theme';
 import { Button, Meter, Screen, Section, Segmented, Stat } from './kit';
@@ -9,9 +9,8 @@ interface Props {
 }
 
 export function ProgressScreen({ onBack }: Props) {
-  const [nonce, setNonce] = useState(0);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
-  const data = useMemo(() => load(), [nonce]);
+  const data = useProgress();
   const weak = useMemo(() => weakNotes(data).slice(0, 12), [data]);
 
   const download = () => {
@@ -28,8 +27,9 @@ export function ProgressScreen({ onBack }: Props) {
     const file = e.target.files?.[0];
     if (!file) return;
     void file.text().then((text) => {
-      if (importBackup(text)) setNonce((n) => n + 1);
-      else alert('That file was not a valid progress backup.');
+      // Nothing to do on success: the store notifies its subscribers, so every
+      // screen showing progress re-reads on its own.
+      if (!importBackup(text)) alert('That file was not a valid progress backup.');
     });
   };
 
