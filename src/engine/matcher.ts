@@ -62,6 +62,17 @@ export interface MatcherOptions {
   timingWindowMs: number;
   /** Notes arriving within this window are treated as one simultaneous chord. */
   chordWindowMs: number;
+  /**
+   * How long the current note must have gone unplayed before hearing the *next*
+   * one is read as "we missed a detection" rather than as noise.
+   *
+   * Detection is not clean: replaying a real session showed 75 unmatched onsets
+   * across 30 notes — ringing strings, sympathetic resonance, a room. Any one of
+   * those that happens to match the upcoming note will skip two steps at once,
+   * so the resync has to be rare and earned. A beginner reading a piece takes
+   * seconds per note, and none of that time should look like a missed note.
+   */
+  resyncAfterMs: number;
 }
 
 export const DEFAULT_OPTIONS: MatcherOptions = {
@@ -70,6 +81,7 @@ export const DEFAULT_OPTIONS: MatcherOptions = {
   chordTolerance: 1,
   timingWindowMs: 600,
   chordWindowMs: 180,
+  resyncAfterMs: 6000,
 };
 
 export interface StepView {
@@ -193,9 +205,15 @@ export class Matcher {
         // Repairing an earlier fumble. Nothing to advance — she is fixing the
         // past, and the cursor stays where the music actually is.
         continue;
-      } else if (this.isUpcoming(note.pitch)) {
-        // She's ahead of the cursor — likely we missed a detection rather than
-        // her skipping. Advance to catch up instead of marking her wrong.
+      } else if (this.isUpcoming(note.pitch) && this.stalledMs(now) > this.opts.resyncAfterMs) {
+        // She's ahead of the cursor, and has been on this note long enough that
+        // a dropped detection is the better explanation than noise. Advance to
+        // catch up instead of marking her wrong.
+        //
+        // The stall check is the whole safety of this branch. Without it a
+        // single spurious onset that happens to match the next note advances two
+        // steps, and the note after that is then equally exposed — which is how
+        // a score walks itself forward while nobody is playing.
         const jumped = this.resyncTo(note.pitch, now);
         if (jumped) completed.push(...jumped);
         continue;

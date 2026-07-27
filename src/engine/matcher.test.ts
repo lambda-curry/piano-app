@@ -63,10 +63,13 @@ describe('wait mode', () => {
   it('resyncs when she is ahead of the cursor', () => {
     // A missed detection on step 0 must not strand her: playing step 1's note
     // catches the cursor up rather than counting as a wrong note.
+    //
+    // Only once step 0 has genuinely been waited on, though. Detection is noisy
+    // enough that an immediate resync lets stray onsets walk the score forward.
     const m = new Matcher(steps([[60], [62], [64]]));
     m.start(0);
 
-    play(m, 62, 100);
+    play(m, 62, 8000);
     expect(m.currentIndex).toBe(2);
     expect(m.allResults[0].outcome).toBe('missed');
   });
@@ -145,7 +148,7 @@ describe('recovering from mistakes', () => {
     const m = new Matcher(steps([[60], [62], [64], [65], [67]]));
     m.start(0);
 
-    play(m, 62, 200);
+    play(m, 62, 8000);
     expect(m.currentIndex).toBe(2);
     expect(m.allResults[0].outcome).toBe('missed');
   });
@@ -349,5 +352,48 @@ describe('robustness', () => {
     m.start(0);
     play(m, 60, 10);
     expect(play(m, 62, 20)).toHaveLength(0);
+  });
+});
+
+describe('resyncing when a detection is dropped', () => {
+  const twoNotes = () => [
+    { index: 0, pitches: [60], beat: 0, duration: 1 },
+    { index: 1, pitches: [62], beat: 1, duration: 1 },
+    { index: 2, pitches: [64], beat: 2, duration: 1 },
+  ];
+
+  it('does not advance on hearing the next note while she is still working', () => {
+    // The reported bug: detection is noisy — a real recording had 75 unmatched
+    // onsets across 30 notes — and one landing on the upcoming note used to skip
+    // two steps at once, then leave the step after it equally exposed.
+    const m = new Matcher(twoNotes(), { mode: 'wait' });
+    m.start(0);
+
+    m.observe([{ pitch: 62, at: 500, confidence: 0.9 }], 500);
+
+    expect(m.currentIndex).toBe(0);
+    expect(m.current?.pitches).toEqual([60]);
+  });
+
+  it('still advances once the note has genuinely been waited on', () => {
+    // A detection that never arrives must not strand her mid-piece.
+    const m = new Matcher(twoNotes(), { mode: 'wait', resyncAfterMs: 1000 });
+    m.start(0);
+
+    m.observe([{ pitch: 62, at: 4000, confidence: 0.9 }], 4000);
+
+    expect(m.currentIndex).toBe(2);
+    expect(m.allResults.map((r) => r.outcome)).toEqual(['missed', 'correct']);
+  });
+
+  it('treats an early upcoming note as wrong rather than as progress', () => {
+    const m = new Matcher(twoNotes(), { mode: 'wait' });
+    m.start(0);
+    m.observe([{ pitch: 62, at: 300, confidence: 0.9 }], 300);
+    m.observe([{ pitch: 60, at: 600, confidence: 0.9 }], 600);
+
+    // She played the right note in the end; the stray one did not move her on.
+    expect(m.allResults[0].outcome).toBe('wrong');
+    expect(m.currentIndex).toBe(1);
   });
 });

@@ -25,11 +25,16 @@ export type Phase = 'setup' | 'arming' | 'countdown' | 'playing' | 'done';
 /**
  * How long to wait on one note before assuming its detection was missed.
  *
- * Long enough that ordinary hesitation — a learner finding the key — doesn't
- * trigger it, short enough that a genuinely dropped note doesn't leave her
- * playing on while the cursor sits still.
+ * Was 2.5s, which is nothing for someone reading a piece for the first time —
+ * a beginner sits above it almost permanently, so the next note was open to
+ * detection almost the whole session. Replaying a real recording found 75
+ * unmatched onsets across 30 notes, and any one landing on that open note skips
+ * two steps. Reported from a real phone as the score advancing on its own.
+ *
+ * Matches the matcher's own resync threshold, which now re-checks the stall
+ * rather than trusting this to have gated it.
  */
-const STALL_RECOVERY_MS = 2500;
+const STALL_RECOVERY_MS = 6000;
 
 interface Options {
   piece: PlayablePiece;
