@@ -15,7 +15,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
-import { buildTimeline, type ScoreTimeline } from '../score/model';
+import { buildTimeline, HALFTONE_TO_MIDI, type ScoreTimeline } from '../score/model';
+import { midiToName } from '../audio/lite';
 import type { PlayablePiece } from '../score/piece';
 import type { StepOutcome } from '../engine/matcher';
 
@@ -61,6 +62,14 @@ interface Props {
   outcomes: Map<number, StepOutcome>;
   /** Step index to place the cursor on; -1 hides it. */
   cursorStep: number;
+  /**
+   * Pitches to name on the staff right now.
+   *
+   * Meant for notes being met for the first time. A letter over every note is a
+   * score you read the letters off, which is the opposite of learning to read
+   * it — so this is expected to be a shrinking set, not a display mode.
+   */
+  labelPitches?: number[];
   onReady: (timeline: ScoreTimeline) => void;
   onError: (message: string) => void;
 }
@@ -114,6 +123,7 @@ export function SheetMusic({
   cursorStyle,
   outcomes,
   cursorStep,
+  labelPitches = [],
   onReady,
   onError,
 }: Props) {
@@ -206,6 +216,27 @@ export function SheetMusic({
    * so only attributes that were already a colour get recoloured. Originals are
    * stashed on the node so the state can be undone exactly.
    */
+  /**
+   * Write a note's letter above its head, in the score's own coordinates.
+   *
+   * Added into the note's group so it inherits the staff's transforms — the
+   * alternative is tracking scroll and zoom by hand to keep a floating label
+   * over a moving notehead.
+   */
+  const nameNote = (el: SVGGElement, midi: number) => {
+    if (el.querySelector('.note-name')) return;
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('class', 'note-name');
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('y', '-26');
+    text.setAttribute('font-size', '15');
+    text.setAttribute('font-weight', '600');
+    text.setAttribute('fill', currentColour());
+    text.textContent = midiToName(midi).replace(/\d+$/, '');
+    el.append(text);
+  };
+
   const tint = (root: Element, colour: string | null) => {
     root.querySelectorAll('path, rect, text, ellipse').forEach((node) => {
       const el = node as SVGElement & { dataset: DOMStringMap };
@@ -231,6 +262,7 @@ export function SheetMusic({
       const played = cursorStyle === 'bar' ? null : playedColour();
 
       if (reset) {
+        box.querySelectorAll('.note-name').forEach((el) => el.remove());
         box.querySelectorAll('.note-current, .note-played').forEach((el) => {
           el.classList.remove('note-current', 'note-played');
           tint(el, null);
@@ -246,16 +278,25 @@ export function SheetMusic({
       for (const el of currentEls.current) {
         el.classList.remove('note-current');
         el.classList.add('note-played');
+        el.querySelector('.note-name')?.remove();
         tint(el, played === null ? null : outcomeColour(leaving ?? 'correct'));
       }
 
       const next: SVGGElement[] = [];
+      const toName = new Set(labelsRef.current);
       for (const gnote of instance.cursor.GNotesUnderCursor()) {
         const el = (gnote as unknown as { getSVGGElement?: () => SVGGElement }).getSVGGElement?.();
         if (!el) continue;
         el.classList.remove('note-played');
         el.classList.add('note-current');
         tint(el, colour);
+
+        const halfTone = (gnote as unknown as { sourceNote?: { halfTone?: number } }).sourceNote
+          ?.halfTone;
+        if (halfTone !== undefined && toName.has(halfTone + HALFTONE_TO_MIDI)) {
+          nameNote(el, halfTone + HALFTONE_TO_MIDI);
+        }
+
         next.push(el);
       }
       currentEls.current = next;
@@ -393,6 +434,8 @@ export function SheetMusic({
   // Outcomes arrive after the fact — a correction upgrades a note the cursor has
   // long since passed — so repaint whenever they change rather than only on move.
   const outcomesRef = useRef(outcomes);
+  const labelsRef = useRef<number[]>(labelPitches);
+  labelsRef.current = labelPitches;
   useEffect(() => {
     outcomesRef.current = outcomes;
     if (cursorStyle === 'bar') return;

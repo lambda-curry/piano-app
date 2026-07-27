@@ -163,6 +163,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
           // hearing the piece is only half of it if you cannot see where the
           // sound is on the page.
           cursorStep={phase === 'setup' && !listening ? 0 : cursorStep}
+          // The same notes the keyboard names: the ones being met for the first
+          // time. Naming every note would teach reading the letters instead.
+          labelPitches={showKeyboard ? freshNotes : []}
           onReady={(t) => {
             onTimelineReady(t);
 
