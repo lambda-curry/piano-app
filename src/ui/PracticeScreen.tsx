@@ -241,7 +241,15 @@ export function PracticeScreen({ piece, onExit }: Props) {
             </div>
 
             {!chromeUp && (
-              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 font-label text-2xs tracking-wide text-paper-ink-muted">
+              <div
+                className={cx(
+                  'pointer-events-none absolute left-1/2 -translate-x-1/2',
+                  'font-label text-2xs tracking-wide text-paper-ink-muted',
+                  // Clears the keyboard when it's drawn, rather than reading
+                  // through the middle of it.
+                  showKeyboard && range ? 'bottom-26' : 'bottom-2.5',
+                )}
+              >
                 tap for controls
               </div>
             )}
@@ -252,7 +260,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
             next to the note that asked the question. Hidden while setting up,
             where there is no current note for it to point at. */}
         {showKeyboard && range && phase !== 'setup' && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2 pb-2">
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
             <Keyboard range={range} expected={expected} fresh={freshNotes} />
           </div>
         )}

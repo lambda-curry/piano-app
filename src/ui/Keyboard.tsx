@@ -49,21 +49,30 @@ export function Keyboard({ range, expected, fresh = [], className }: Props) {
 
   const wanted = new Set(expected);
   const isNew = new Set(fresh);
-  const whiteWidth = 100 / whites.length;
+
+  // Real keys are far longer than they are wide. Stretching a handful of them
+  // across a phone gives slabs that read as anything but a piano, so the width
+  // comes from the height instead and the whole thing is centred at whatever
+  // size that lands on.
+  const height = 84;
+  const keyWidth = height / 3.2;
 
   return (
-    // A fixed height rather than an aspect ratio: the width is whatever the
-    // screen gives, and deriving height from it made a two-octave piece render a
-    // keyboard taller than the music it was explaining.
-    <div className={cx('relative h-20 w-full select-none', className)} aria-hidden>
+    <div
+      className={cx('relative select-none', className)}
+      style={{ height, width: whites.length * keyWidth }}
+      aria-hidden
+    >
       {whites.map((midi, i) => (
         <div
           key={midi}
           className={cx(
-            'absolute top-0 bottom-0 rounded-b-sharp border border-paper-line',
-            wanted.has(midi) ? 'bg-accent' : 'bg-paper',
+            'absolute top-0 bottom-0 rounded-b-sharp border',
+            // Translucent so the music keeps reading through it — this is a
+            // reference laid over the score, not a panel covering it.
+            wanted.has(midi) ? 'border-accent bg-accent/90' : 'border-paper-ink/15 bg-paper/55',
           )}
-          style={{ left: `${i * whiteWidth}%`, width: `${whiteWidth}%` }}
+          style={{ left: i * keyWidth, width: keyWidth }}
         >
           {(wanted.has(midi) || isNew.has(midi)) && (
             <span
@@ -85,12 +94,12 @@ export function Keyboard({ range, expected, fresh = [], className }: Props) {
           <div
             key={midi}
             className={cx(
-              'absolute top-0 h-[62%] rounded-b-sharp',
-              wanted.has(midi) ? 'bg-accent' : 'bg-paper-ink',
+              'absolute top-0 h-[60%] rounded-b-sharp',
+              wanted.has(midi) ? 'bg-accent' : 'bg-paper-ink/70',
             )}
             style={{
-              left: `${before * whiteWidth - whiteWidth * 0.3}%`,
-              width: `${whiteWidth * 0.6}%`,
+              left: before * keyWidth - keyWidth * 0.32,
+              width: keyWidth * 0.64,
             }}
           />
         );
