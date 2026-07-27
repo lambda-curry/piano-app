@@ -558,7 +558,6 @@ button {
   margin: 0 0 10px;
 }
 
-.weak-pct,
 /* ---------- wide / landscape ----------
    Sheet music is read left-to-right, so when the viewport is wider than it is
    tall the staff takes the full width and the controls become a narrow
