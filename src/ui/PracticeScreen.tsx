@@ -4,6 +4,7 @@ import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine
 import { load, recordSession } from '../progress/store';
 import { addToShelf } from '../progress/shelf';
 import { nextRung, rhythmScore, rungLabel, rungTempo, TEMPO_RUNGS } from '../progress/scoring';
+import { weakestWindow } from '../progress/drill';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
@@ -45,6 +46,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
   // target rather than leaving a beginner to guess a tempo.
   const [rung, setRung] = useState(() => nextRung(load().pieces[piece.id]?.rung ?? -1));
   const tempo = rungTempo(piece.tempo, rung);
+  const [drilling, setDrilling] = useState(false);
   const [layout, setLayout] = useState<SheetLayout>(
     () => (localStorage.getItem(LAYOUT_KEY) as SheetLayout) ?? 'scroll',
   );
@@ -219,11 +221,43 @@ export function PracticeScreen({ piece, onExit }: Props) {
     [finish, pulse, syncCursor],
   );
 
+  /**
+   * The stretch worth repeating, as timeline indices.
+   *
+   * Computed over playable notes and mapped back, because stored credit is
+   * keyed by timeline position — a piece with rests would otherwise drift, and
+   * the drill would land somewhere near the trouble rather than on it.
+   */
+  const roughPatch = useMemo(() => {
+    if (!timeline) return null;
+    const stat = load().pieces[piece.id];
+    if (!stat) return null;
+
+    const playable = forHand(timeline, hand).steps.filter((s) => s.pitches.length);
+    const credits = playable.map((s) => stat.stepBest[s.index] ?? 0);
+    const range = weakestWindow(credits, credits.length);
+    if (!range) return null;
+
+    return { from: playable[range.start].index, to: playable[range.end].index };
+  }, [timeline, hand, piece.id]);
+
   const makeMatcher = useCallback(
     (t: ScoreTimeline) => {
       const scoped = forHand(t, hand);
+      // Drilling hides the rest of the piece from grading rather than from
+      // view: she still reads the passage in context, only the graded span
+      // narrows — same trick hands-separate practice uses.
+      const steps =
+        drilling && roughPatch
+          ? scoped.steps.map((s) =>
+              s.index < roughPatch.from || s.index > roughPatch.to
+                ? { ...s, pitches: [], isRest: true }
+                : s,
+            )
+          : scoped.steps;
+
       const m = new Matcher(
-        scoped.steps.map((s) => ({
+        steps.map((s) => ({
           index: s.index,
           pitches: s.pitches,
           beat: s.beat,
@@ -234,7 +268,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
       m.start(performance.now());
       return m;
     },
-    [mode, tempo, hand],
+    [mode, tempo, hand, drilling, roughPatch],
   );
 
   const runLoop = useCallback(() => {
@@ -504,6 +538,19 @@ export function PracticeScreen({ piece, onExit }: Props) {
               Keep tempo
             </button>
           </div>
+
+          {/* Only offered when part of the piece is genuinely worse than the
+              rest — otherwise the honest advice is to play the whole thing. */}
+          {roughPatch && (
+            <div className="seg">
+              <button className={drilling ? '' : 'on'} onClick={() => setDrilling(false)}>
+                Whole piece
+              </button>
+              <button className={drilling ? 'on' : ''} onClick={() => setDrilling(true)}>
+                Rough patch
+              </button>
+            </div>
+          )}
 
           <div className="tempo-row">
             <span className="tempo-label">Practising at</span>
