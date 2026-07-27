@@ -3,13 +3,15 @@ import { LibraryScreen } from './ui/LibraryScreen';
 import { PracticeScreen } from './ui/PracticeScreen';
 import { ProgressScreen } from './ui/ProgressScreen';
 import { ImportPanel } from './ui/ImportPanel';
+import { CatalogueScreen } from './ui/CatalogueScreen';
 import type { PlayablePiece } from './score/piece';
 
 type Screen =
   | { name: 'library' }
   | { name: 'practice'; piece: PlayablePiece }
   | { name: 'progress' }
-  | { name: 'import' };
+  | { name: 'import' }
+  | { name: 'catalogue' };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'library' });
@@ -33,6 +35,15 @@ export function App() {
     return <ProgressScreen onBack={() => setScreen({ name: 'library' })} />;
   }
 
+  if (screen.name === 'catalogue') {
+    return (
+      <CatalogueScreen
+        onAdded={refreshLibrary}
+        onClose={() => setScreen({ name: 'library' })}
+      />
+    );
+  }
+
   if (screen.name === 'import') {
     return (
       <ImportPanel
@@ -50,6 +61,7 @@ export function App() {
       onPick={(piece) => setScreen({ name: 'practice', piece })}
       onProgress={() => setScreen({ name: 'progress' })}
       onImport={() => setScreen({ name: 'import' })}
+      onBrowse={() => setScreen({ name: 'catalogue' })}
       onChanged={refreshLibrary}
       nonce={libraryNonce}
     />

@@ -7,6 +7,7 @@ interface Props {
   onPick: (piece: PlayablePiece) => void;
   onProgress: () => void;
   onImport: () => void;
+  onBrowse: () => void;
   /** Called after the library changes on this screen, so the list rebuilds. */
   onChanged: () => void;
   /** Bumped by the parent after an import so the list rebuilds. */
@@ -20,7 +21,7 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Stretching',
 };
 
-export function LibraryScreen({ onPick, onProgress, onImport, onChanged, nonce }: Props) {
+export function LibraryScreen({ onPick, onProgress, onImport, onBrowse, onChanged, nonce }: Props) {
   const progress = useMemo(() => load(), [nonce]);
   const imported = useMemo(() => importedPieces(), [nonce]);
 
@@ -100,9 +101,14 @@ export function LibraryScreen({ onPick, onProgress, onImport, onChanged, nonce }
             </button>
           </div>
         ))}
-        <button className="ghost add-music" onClick={onImport}>
-          + Add your own music
-        </button>
+        <div className="row-2">
+          <button className="ghost add-music" onClick={onBrowse}>
+            Browse music
+          </button>
+          <button className="ghost add-music" onClick={onImport}>
+            Import a file
+          </button>
+        </div>
       </section>
 
       <footer className="lib-footer">

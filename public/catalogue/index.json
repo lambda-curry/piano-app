@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "pieces": [
+    {
+      "id": "mary-had-a-little-lamb",
+      "title": "Mary Had a Little Lamb",
+      "composer": "Traditional",
+      "level": 1,
+      "tempo": 92,
+      "license": "Public domain",
+      "blurb": "Three notes, stepwise. A good first piece if Ode to Joy feels like a lot.",
+      "url": "catalogue/mary-had-a-little-lamb.musicxml",
+      "bytes": 6001
+    },
+    {
+      "id": "hot-cross-buns",
+      "title": "Hot Cross Buns",
+      "composer": "Traditional",
+      "level": 1,
+      "tempo": 88,
+      "license": "Public domain",
+      "blurb": "The simplest thing here — three notes and a lot of repetition.",
+      "url": "catalogue/hot-cross-buns.musicxml",
+      "bytes": 3960
+    },
+    {
+      "id": "merrily-we-roll-along",
+      "title": "Merrily We Roll Along",
+      "composer": "Traditional",
+      "level": 1,
+      "tempo": 96,
+      "license": "Public domain",
+      "blurb": "Steps and skips within a five-finger position.",
+      "url": "catalogue/merrily-we-roll-along.musicxml",
+      "bytes": 6000
+    },
+    {
+      "id": "jingle-bells",
+      "title": "Jingle Bells",
+      "composer": "Pierpont",
+      "level": 2,
+      "tempo": 104,
+      "license": "Public domain",
+      "blurb": "Repeated notes and a wide leap — good for finding your place quickly.",
+      "url": "catalogue/jingle-bells.musicxml",
+      "bytes": 5852
+    },
+    {
+      "id": "frere-jacques",
+      "title": "Frère Jacques",
+      "composer": "Traditional",
+      "level": 2,
+      "tempo": 96,
+      "license": "Public domain",
+      "blurb": "Four short phrases, each repeated — easy to memorise, good for reading ahead.",
+      "url": "catalogue/frere-jacques.musicxml",
+      "bytes": 6793
+    },
+    {
+      "id": "london-bridge",
+      "title": "London Bridge",
+      "composer": "Traditional",
+      "level": 2,
+      "tempo": 100,
+      "license": "Public domain",
+      "blurb": "Moves by step in both directions — a gentle test of reading down as well as up.",
+      "url": "catalogue/london-bridge.musicxml",
+      "bytes": 5849
+    },
+    {
+      "id": "greensleeves",
+      "title": "Greensleeves",
+      "composer": "Traditional",
+      "level": 3,
+      "tempo": 92,
+      "license": "Public domain",
+      "blurb": "In 3/4 and a minor key — the first piece here that really sounds like a piece.",
+      "url": "catalogue/greensleeves.musicxml",
+      "bytes": 5283
+    },
+    {
+      "id": "prelude-in-c",
+      "title": "Prelude in C (opening)",
+      "composer": "J. S. Bach",
+      "level": 4,
+      "tempo": 66,
+      "license": "Public domain",
+      "blurb": "Broken chords in a steady pattern. Slow, even, and unmistakably Bach.",
+      "url": "catalogue/prelude-in-c.musicxml",
+      "bytes": 6501
+    },
+    {
+      "id": "gymnopedie",
+      "title": "Gymnopédie No. 1 (opening)",
+      "composer": "Erik Satie",
+      "level": 3,
+      "tempo": 60,
+      "license": "Public domain",
+      "blurb": "Very slow and spacious — reading without any hurry at all.",
+      "url": "catalogue/gymnopedie.musicxml",
+      "bytes": 6089
+    },
+    {
+      "id": "oh-when-the-saints",
+      "title": "When the Saints Go Marching In",
+      "composer": "Traditional",
+      "level": 2,
+      "tempo": 104,
+      "license": "Public domain",
+      "blurb": "A confident, swinging tune built from one repeating figure.",
+      "url": "catalogue/oh-when-the-saints.musicxml",
+      "bytes": 5318
+    }
+  ]
+}
