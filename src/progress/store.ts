@@ -13,11 +13,25 @@ import type { StepResult } from '../engine/matcher';
 
 const KEY = 'piano-app.progress.v1';
 
+/**
+ * What a fumble you went back and fixed is worth, against playing it right away.
+ *
+ * Not zero: catching a mistake and repairing it is a real skill, and the score
+ * shouldn't treat it the same as leaving the note wrong. Not one either — you
+ * didn't know it on sight, which is the thing being learned. Half is a judgement
+ * rather than a measurement, but it keeps "how well did that go" and "which notes
+ * need work" answering the same way.
+ */
+const CORRECTION_CREDIT = 0.5;
+
 export interface NoteStat {
   /** Times this pitch was asked for. */
   seen: number;
   correct: number;
   wrong: number;
+  /** Fumbled, then gone back to and fixed. */
+  corrected: number;
+  /** Never played at all — the piece moved on without it. */
   missed: number;
   /** Mean ms from the note becoming current to being played. */
   meanHesitationMs: number;
@@ -68,7 +82,14 @@ const empty = (): ProgressData => ({
   totalNotesPlayed: 0,
 });
 
-const blankNote = (): NoteStat => ({ seen: 0, correct: 0, wrong: 0, missed: 0, meanHesitationMs: 0 });
+const blankNote = (): NoteStat => ({
+  seen: 0,
+  correct: 0,
+  wrong: 0,
+  corrected: 0,
+  missed: 0,
+  meanHesitationMs: 0,
+});
 
 export function load(): ProgressData {
   try {
@@ -89,6 +110,13 @@ export function load(): ProgressData {
         piece.furthestNotes = 0;
         piece.totalNotes = 0;
       }
+    }
+
+    // Corrections used to be counted as misses. Those notes can't be told apart
+    // now, so the old totals stay where they are and simply read as pessimistic;
+    // the field just needs to exist before anything increments it.
+    for (const note of Object.values(data.notes)) {
+      note.corrected ??= 0;
     }
 
     return data;
@@ -121,6 +149,7 @@ export function recordSession(pieceId: string, results: StepResult[], totalNotes
       stat.seen++;
       if (r.outcome === 'correct') stat.correct++;
       else if (r.outcome === 'wrong') stat.wrong++;
+      else if (r.outcome === 'corrected') stat.corrected++;
       else stat.missed++;
 
       // Running mean, so no history array is needed.
@@ -130,7 +159,8 @@ export function recordSession(pieceId: string, results: StepResult[], totalNotes
 
   const graded = results.length;
   const correct = results.filter((r) => r.outcome === 'correct').length;
-  const accuracy = graded ? correct / graded : 0;
+  const corrected = results.filter((r) => r.outcome === 'corrected').length;
+  const accuracy = graded ? (correct + corrected * CORRECTION_CREDIT) / graded : 0;
   const reachedEnd = totalNotes > 0 && graded >= totalNotes;
 
   const piece = (data.pieces[pieceId] ??= {
@@ -164,6 +194,7 @@ export function recordSession(pieceId: string, results: StepResult[], totalNotes
 
 export interface WeakNote {
   pitch: number;
+  /** Share played right first time. Corrections don't count here. */
   accuracy: number;
   seen: number;
   meanHesitationMs: number;
@@ -177,6 +208,12 @@ export interface WeakNote {
  * Accuracy alone is a poor signal: a note played right but only after two
  * seconds of hunting isn't learned, it's being worked out from first principles.
  * Hesitation is weighted alongside error rate for exactly that reason.
+ *
+ * A note fumbled and then fixed counts as a partial miss rather than a full one.
+ * You didn't read it on sight, so it isn't learned — but you recognised the
+ * mistake and repaired it, which is not the same as never finding the note at
+ * all, and ranking them equally would push honest recoveries to the top of the
+ * list of things to drill.
  */
 export function weakNotes(data: ProgressData, minSeen = 3, minPriority = 0.15): WeakNote[] {
   const out: WeakNote[] = [];
@@ -185,9 +222,10 @@ export function weakNotes(data: ProgressData, minSeen = 3, minPriority = 0.15): 
     if (stat.seen < minSeen) continue;
     const pitch = Number(key);
     const accuracy = stat.correct / stat.seen;
+    const shortfall = (stat.wrong + stat.missed + stat.corrected * (1 - CORRECTION_CREDIT)) / stat.seen;
     // 1.5s of hesitation counts about as much as getting it wrong outright.
     const hesitationPenalty = Math.min(1, stat.meanHesitationMs / 1500);
-    const priority = (1 - accuracy) * 0.7 + hesitationPenalty * 0.3;
+    const priority = shortfall * 0.7 + hesitationPenalty * 0.3;
 
     // A note played correctly and without hesitation is learned; listing it
     // under "work on this" is noise that buries the notes that need attention.

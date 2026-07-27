@@ -146,7 +146,7 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
               <span className="piece-main">
                 <strong>{piece.title}</strong>
                 <span className="piece-sub">
-                  All {item.stat?.totalNotes} notes · {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}% clean
+                  All {item.stat?.totalNotes} notes · best {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}%
                   {timeAgo(item.stat?.lastPlayed) && (
                     <span className="when">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
                   )}

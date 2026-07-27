@@ -34,6 +34,31 @@ describe('recording', () => {
     expect(data.notes[62].missed).toBe(1);
   });
 
+  it('keeps a fixed fumble distinct from a note never played', () => {
+    recordSession('a', [result([60], 'corrected'), result([62], 'missed')], 2);
+
+    const data = load();
+    expect(data.notes[60].corrected).toBe(1);
+    expect(data.notes[60].missed).toBe(0);
+    expect(data.notes[62].missed).toBe(1);
+    expect(data.notes[62].corrected).toBe(0);
+  });
+
+  it('gives a fixed fumble partial credit, not full and not none', () => {
+    // Two notes, one played right and one repaired: better than half marks,
+    // short of a clean run.
+    recordSession('a', [result([60], 'correct'), result([62], 'corrected')], 2);
+    expect(load().pieces.a.bestAccuracy).toBe(0.75);
+  });
+
+  it('does not call a piece learned on the strength of repairs', () => {
+    recordSession('a', [result([60], 'corrected'), result([62], 'corrected')], 2);
+
+    const piece = load().pieces.a;
+    expect(piece.bestAccuracy).toBe(0.5);
+    expect(piece.completed).toBe(0);
+  });
+
   it('tracks piece attempts and best accuracy', () => {
     recordSession('twinkle', [result([60], 'correct'), result([62], 'missed')], 2);
     recordSession('twinkle', [result([60], 'correct'), result([62], 'correct')], 2);
@@ -133,6 +158,28 @@ describe('weak notes', () => {
     const weak = weakNotes(load());
     expect(weak[0].pitch).toBe(62);
     expect(weak[0].priority).toBeGreaterThan(0);
+  });
+
+  it('ranks a note never found above one the player repaired themselves', () => {
+    // Both were misread every time, but one was caught and fixed. Treating those
+    // identically would push honest recoveries to the top of the drill list.
+    for (let i = 0; i < 5; i++) {
+      recordSession('a', [result([60], 'corrected'), result([62], 'missed')], 2);
+    }
+
+    const weak = weakNotes(load());
+    expect(weak[0].pitch).toBe(62);
+    expect(weak[1].pitch).toBe(60);
+    expect(weak[1].priority).toBeLessThan(weak[0].priority);
+  });
+
+  it('still counts a repaired note as needing work', () => {
+    // Half credit, not a pass — it was never read on sight.
+    for (let i = 0; i < 5; i++) recordSession('a', [result([60], 'corrected', 150)], 1);
+
+    const weak = weakNotes(load());
+    expect(weak.find((w) => w.pitch === 60)).toBeDefined();
+    expect(weak[0].accuracy).toBe(0);
   });
 
   it('ignores notes with too little data', () => {
