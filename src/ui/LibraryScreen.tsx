@@ -3,6 +3,7 @@ import type { PlayablePiece } from '../score/piece';
 import { usePieces } from '../score/usePieces';
 import { removeImported } from '../score/importer';
 import { scoreOf, resetPiece, useProgress } from '../progress/store';
+import { TEMPO_RUNGS } from '../progress/scoring';
 import { timeAgo } from '../progress/when';
 import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
 import { ActionMenu } from './ActionMenu';
@@ -73,51 +74,64 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
         </Button>
       }
     >
-      {grouped.map(([level, atLevel]) => (
-        <Section key={level} title={LEVEL_NAMES[level] ?? `Level ${level}`}>
-          {atLevel.map((p) => {
-            const stat = progress.pieces[p.id];
-            return (
-              <PieceRow
-                key={p.id}
-                title={p.title}
-                sub={
-                  <>
-                    {p.composer}
-                    {timeAgo(stat?.lastPlayed) && (
-                      <span className="text-ink-faint">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
-                    )}
-                  </>
-                }
-                // One number over the whole piece: can't be inflated by
-                // stopping early, and never has to show an empty slot.
-                meta={stat ? `${Math.round(scoreOf(stat) * 100)}%` : undefined}
-                onClick={() => onPick(p)}
-                action={
-                  <ActionMenu
-                    label={p.title}
-                    actions={[
-                      shelfAction(p.id),
-                      ...(stat
-                        ? [
-                            {
-                              label: 'Start this piece over',
-                              destructive: true,
-                              onSelect: () => {
-                                resetPiece(p.id);
-                                onChanged();
+      {grouped.map(([level, atLevel]) => {
+        // Up to speed on the written tempo is what finishes a piece, so it is
+        // what should count here too — anything looser and a level reads as
+        // done while half of it is still being worked out slowly.
+        const learned = atLevel.filter(
+          (p) => (progress.pieces[p.id]?.rung ?? -1) >= TEMPO_RUNGS.length - 1,
+        ).length;
+
+        return (
+          <Section
+            key={level}
+            title={LEVEL_NAMES[level] ?? `Level ${level}`}
+            aside={learned > 0 ? `${learned}/${atLevel.length}` : undefined}
+          >
+            {atLevel.map((p) => {
+              const stat = progress.pieces[p.id];
+              return (
+                <PieceRow
+                  key={p.id}
+                  title={p.title}
+                  sub={
+                    <>
+                      {p.composer}
+                      {timeAgo(stat?.lastPlayed) && (
+                        <span className="text-ink-faint">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
+                      )}
+                    </>
+                  }
+                  // One number over the whole piece: can't be inflated by
+                  // stopping early, and never has to show an empty slot.
+                  meta={stat ? `${Math.round(scoreOf(stat) * 100)}%` : undefined}
+                  onClick={() => onPick(p)}
+                  action={
+                    <ActionMenu
+                      label={p.title}
+                      actions={[
+                        shelfAction(p.id),
+                        ...(stat
+                          ? [
+                              {
+                                label: 'Start this piece over',
+                                destructive: true,
+                                onSelect: () => {
+                                  resetPiece(p.id);
+                                  onChanged();
+                                },
                               },
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                }
-              />
-            );
-          })}
-        </Section>
-      ))}
+                            ]
+                          : []),
+                      ]}
+                    />
+                  }
+                />
+              );
+            })}
+          </Section>
+        );
+      })}
 
       {imported.length > 0 && (
         <Section title="Your music">
