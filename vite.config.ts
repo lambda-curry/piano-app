@@ -62,6 +62,10 @@ export default defineConfig({
     port: 5274,
     host: true,
     https: undefined,
+    // Set on every response, including assets, and independent of whether a
+    // crawler parses the HTML. This is shared from a subdomain of a working
+    // business's domain and is meant for people given the link, not for search.
+    headers: { 'X-Robots-Tag': 'noindex, nofollow' },
     // Vite rejects requests whose Host header it doesn't recognise, which is a
     // sensible default for a dev machine and exactly wrong for a tunnel: the
     // hostname is assigned by Cloudflare and arrives as whatever the visitor

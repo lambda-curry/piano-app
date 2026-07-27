@@ -1,0 +1,11 @@
+# This app is shared from a subdomain of a working business's domain, and is
+# only ever meant for people given the link directly. Search engines treat
+# subdomains as largely separate from the apex, so this will not move the main
+# site's rankings — but left alone it could still be crawled and indexed, which
+# would put a piano app under the bakery's brand in search results, and surface
+# Cloudflare errors whenever the machine serving it is asleep.
+#
+# Belt and braces: this file plus a noindex meta tag on every page. robots.txt
+# alone prevents crawling but not indexing of a URL discovered elsewhere.
+User-agent: *
+Disallow: /
