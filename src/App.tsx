@@ -4,9 +4,11 @@ import { PracticeScreen } from './ui/PracticeScreen';
 import { ProgressScreen } from './ui/ProgressScreen';
 import { ImportPanel } from './ui/ImportPanel';
 import { CatalogueScreen } from './ui/CatalogueScreen';
+import { ShelfScreen } from './ui/ShelfScreen';
 import type { PlayablePiece } from './score/piece';
 
 type Screen =
+  | { name: 'shelf' }
   | { name: 'library' }
   | { name: 'practice'; piece: PlayablePiece }
   | { name: 'progress' }
@@ -14,7 +16,7 @@ type Screen =
   | { name: 'catalogue' };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ name: 'library' });
+  const [screen, setScreen] = useState<Screen>({ name: 'shelf' });
   // Bumped whenever the set of pieces changes, so the library rebuilds its list.
   const [libraryNonce, setLibraryNonce] = useState(0);
   const refreshLibrary = () => setLibraryNonce((n) => n + 1);
@@ -26,13 +28,16 @@ export function App() {
         // between sessions.
         key={screen.piece.id}
         piece={screen.piece}
-        onExit={() => setScreen({ name: 'library' })}
+        onExit={() => {
+          refreshLibrary();
+          setScreen({ name: 'shelf' });
+        }}
       />
     );
   }
 
   if (screen.name === 'progress') {
-    return <ProgressScreen onBack={() => setScreen({ name: 'library' })} />;
+    return <ProgressScreen onBack={() => setScreen({ name: 'shelf' })} />;
   }
 
   if (screen.name === 'catalogue') {
@@ -56,12 +61,24 @@ export function App() {
     );
   }
 
+  if (screen.name === 'library') {
+    return (
+      <LibraryScreen
+        onPick={(piece) => setScreen({ name: 'practice', piece })}
+        onImport={() => setScreen({ name: 'import' })}
+        onBrowse={() => setScreen({ name: 'catalogue' })}
+        onShelfView={() => setScreen({ name: 'shelf' })}
+        onChanged={refreshLibrary}
+        nonce={libraryNonce}
+      />
+    );
+  }
+
   return (
-    <LibraryScreen
+    <ShelfScreen
       onPick={(piece) => setScreen({ name: 'practice', piece })}
+      onLibrary={() => setScreen({ name: 'library' })}
       onProgress={() => setScreen({ name: 'progress' })}
-      onImport={() => setScreen({ name: 'import' })}
-      onBrowse={() => setScreen({ name: 'catalogue' })}
       onChanged={refreshLibrary}
       nonce={libraryNonce}
     />

@@ -957,3 +957,36 @@ button {
   text-align: center;
   padding: 0 16px 8px;
 }
+
+/* ---------- shelf ---------- */
+
+.shelf-piece .piece-main {
+  width: 100%;
+}
+
+.shelf-bar {
+  display: block;
+  height: 4px;
+  margin-top: 7px;
+  background: #0a0d12;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.shelf-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 300ms ease-out;
+}
+
+.on-shelf {
+  color: var(--accent) !important;
+  border-color: rgba(75, 159, 255, 0.4) !important;
+}
+
+.empty-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Listener } from '../engine/listener';
 import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine/matcher';
 import { recordSession } from '../progress/store';
+import { addToShelf } from '../progress/shelf';
 import { forHand, type HandMode, type ScoreTimeline } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
@@ -129,6 +130,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
       if (final.length) {
         const total = timeline ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length : 0;
         recordSession(piece.id, final, total);
+        // Having played it is the strongest possible signal that it belongs on
+        // the shelf, so it goes there without being asked.
+        addToShelf(piece.id, 'practising');
       }
 
       if (recordTicker.current !== null) window.clearInterval(recordTicker.current);

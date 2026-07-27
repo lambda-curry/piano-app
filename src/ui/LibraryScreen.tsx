@@ -2,10 +2,11 @@ import { useMemo } from 'react';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { removeImported } from '../score/importer';
 import { load } from '../progress/store';
+import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
 
 interface Props {
   onPick: (piece: PlayablePiece) => void;
-  onProgress: () => void;
+  onShelfView: () => void;
   onImport: () => void;
   onBrowse: () => void;
   /** Called after the library changes on this screen, so the list rebuilds. */
@@ -21,7 +22,7 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Stretching',
 };
 
-export function LibraryScreen({ onPick, onProgress, onImport, onBrowse, onChanged, nonce }: Props) {
+export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChanged, nonce }: Props) {
   const progress = useMemo(() => load(), [nonce]);
   const imported = useMemo(() => importedPieces(), [nonce]);
 
@@ -39,9 +40,9 @@ export function LibraryScreen({ onPick, onProgress, onImport, onBrowse, onChange
   return (
     <div className="library">
       <header className="hero">
-        <h1>Piano</h1>
-        <button className="ghost" onClick={onProgress}>
-          Progress
+        <h1>Library</h1>
+        <button className="ghost" onClick={onShelfView}>
+          Shelf
         </button>
       </header>
 
@@ -50,8 +51,10 @@ export function LibraryScreen({ onPick, onProgress, onImport, onBrowse, onChange
           <h2>{LEVEL_NAMES[level] ?? `Level ${level}`}</h2>
           {pieces.map((p) => {
             const stat = progress.pieces[p.id];
+            const shelved = onShelf(p.id);
             return (
-              <button key={p.id} className="piece" onClick={() => onPick(p)}>
+              <div key={p.id} className="piece-row">
+              <button className="piece" onClick={() => onPick(p)}>
                 <span className="piece-main">
                   <strong>{p.title}</strong>
                   <span className="piece-sub">{p.composer}</span>
@@ -68,6 +71,19 @@ export function LibraryScreen({ onPick, onProgress, onImport, onBrowse, onChange
                   <span className="chev">›</span>
                 </span>
               </button>
+              {/* Shelving without playing: the "want to get to this" half of
+                  what the shelf is for. */}
+              <button
+                className={shelved ? 'remove on-shelf' : 'remove'}
+                aria-label={shelved ? `Take ${p.title} off the shelf` : `Add ${p.title} to the shelf`}
+                onClick={() => {
+                  shelved ? removeFromShelf(p.id) : addToShelf(p.id, 'wanted');
+                  onChanged();
+                }}
+              >
+                {shelved ? '★' : '☆'}
+              </button>
+              </div>
             );
           })}
         </section>
