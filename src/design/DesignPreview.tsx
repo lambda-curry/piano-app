@@ -23,6 +23,14 @@ const WEAK = [
   { note: 'E3', accuracy: 0.68, aside: 'hesitates 1.1s' },
 ];
 
+/* Real iPhone viewports in CSS pixels. Reviewing a music-desk interface in a
+   1700px desktop window is how you ship type nobody can read from the bench. */
+const DEVICES = [
+  { id: 'landscape', name: 'iPhone landscape', w: 874, h: 402, distance: 'propped' },
+  { id: 'portrait', name: 'iPhone portrait', w: 402, h: 874, distance: 'hand' },
+  { id: 'desktop', name: 'Desktop', w: 0, h: 0, distance: 'hand' },
+] as const;
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
@@ -42,14 +50,19 @@ function Meter({ value }: { value: number }) {
 
 export function DesignPreview() {
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  const [device, setDevice] = useState<(typeof DEVICES)[number]['id']>('landscape');
 
   const pick = (id: ThemeId) => {
     setTheme(id);
     applyTheme(id);
   };
 
-  return (
+  const current = DEVICES.find((d) => d.id === device)!;
+  const framed = current.w > 0;
+
+  const content = (
     <div
+      data-distance={current.distance}
       style={{
         minHeight: '100%',
         background: 'var(--room)',
@@ -60,19 +73,6 @@ export function DesignPreview() {
         gap: 'var(--space-10)',
       }}
     >
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-        <div className="ds-title" style={{ fontSize: 'var(--text-2xl)' }}>
-          Piano — design system
-        </div>
-        <div className="ds-seg" role="group" aria-label="Theme">
-          {THEMES.map((t) => (
-            <button key={t.id} aria-pressed={theme === t.id} onClick={() => pick(t.id)}>
-              {t.name}
-            </button>
-          ))}
-        </div>
-      </header>
-
       <Section title="Score for a piece">
         <div
           className="ds-surface"
@@ -205,6 +205,57 @@ export function DesignPreview() {
           </div>
         </div>
       </Section>
+    </div>
+  );
+
+  return (
+    <div
+      style={{
+        minHeight: '100%',
+        background: '#0a0a0a',
+        padding: 16,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 16,
+        alignItems: 'flex-start',
+      }}
+    >
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }} data-distance="hand">
+        <div className="ds-seg" role="group" aria-label="Theme">
+          {THEMES.map((t) => (
+            <button key={t.id} aria-pressed={theme === t.id} onClick={() => pick(t.id)}>
+              {t.name}
+            </button>
+          ))}
+        </div>
+        <div className="ds-seg" role="group" aria-label="Device">
+          {DEVICES.map((d) => (
+            <button key={d.id} aria-pressed={device === d.id} onClick={() => setDevice(d.id)}>
+              {d.name}
+            </button>
+          ))}
+        </div>
+        <span style={{ color: '#8c7f68', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+          {framed ? `${current.w}×${current.h} · ${current.distance}` : 'unconstrained'}
+        </span>
+      </div>
+
+      {framed ? (
+        // Exact CSS-pixel dimensions, not a scaled mock — what the phone gets.
+        <div
+          style={{
+            width: current.w,
+            height: current.h,
+            overflow: 'auto',
+            outline: '1px solid #3a3229',
+            flexShrink: 0,
+          }}
+        >
+          {content}
+        </div>
+      ) : (
+        <div style={{ alignSelf: 'stretch' }}>{content}</div>
+      )}
     </div>
   );
 }

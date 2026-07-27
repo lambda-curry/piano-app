@@ -27,16 +27,12 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-music: 'Noto Music', 'Bravura Text', serif;
 
-  /* Read from ~60–80cm at a piano, so this bottoms out higher than a scale
-     meant for something held in the hand. Nothing below 11px earns its place. */
-  --text-2xs: 0.6875rem;
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-md: 0.9375rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.75rem;
-  --text-3xl: 2.25rem;
+  /* This app is read at two distances and the difference is not a matter of
+     taste. Browsing happens with the phone in the hand at ~35cm; practice
+     happens with it propped on a music desk at ~70cm, which is twice as far and
+     therefore needs roughly twice the size to subtend the same angle.
+     Everything scales off one multiplier so the whole scale moves together. */
+  --type-scale: 1;
 
   --leading-tight: 1.15;
   --leading-snug: 1.3;
@@ -82,6 +78,36 @@
   --z-panel: 20;
   --z-overlay: 30;
   --z-menu: 40;
+}
+
+/* Declared here rather than in :root alone, and matched on every element that
+   sets a distance, because a custom property resolves its var() references
+   where it is DECLARED and then inherits as a finished value. Left in :root,
+   these would bake in --type-scale: 1 and a nested override would do nothing. */
+:root,
+[data-distance] {
+  --text-2xs: calc(0.6875rem * var(--type-scale));
+  --text-xs: calc(0.75rem * var(--type-scale));
+  --text-sm: calc(0.8125rem * var(--type-scale));
+  --text-md: calc(0.9375rem * var(--type-scale));
+  --text-lg: calc(1.125rem * var(--type-scale));
+  --text-xl: calc(1.375rem * var(--type-scale));
+  --text-2xl: calc(1.75rem * var(--type-scale));
+  --text-3xl: calc(2.25rem * var(--type-scale));
+}
+
+/* Propped on the music desk rather than held.
+ *
+ * A phone in the hand sits at roughly 35cm; on a music desk it is at 60–80cm.
+ * Text has to grow by the same ratio to subtend the same angle at the eye, or
+ * it is literally half the apparent size. Measured on a 6.3" phone in landscape
+ * (874 CSS px across ~145mm), one CSS px subtends about 0.8 arcminutes at 70cm,
+ * so the 15px body that reads comfortably in the hand arrives at the music desk
+ * as roughly 12 arcminutes — under half of what printed text gives you at
+ * normal reading distance. Hence the jump, and the bigger targets to match. */
+[data-distance='propped'] {
+  --type-scale: 1.6;
+  --hit-target: 56px;
 }
 
 /* Honour the OS setting rather than unsetting transitions per-component; every
