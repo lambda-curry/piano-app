@@ -61,13 +61,19 @@ describe('warning about what cannot be graded', () => {
     // Verified against a real two-bar file with a backward repeat: the timeline
     // came back with both bars twice, so the player is asked to play it twice —
     // which is correct, not a limitation.
-    const xml = score(measure(1, `<barline><repeat direction="backward"/></barline>` + note('C', 4)));
+    const xml = score(
+      measure(1, `<barline><repeat direction="backward"/></barline>` + note('C', 4)),
+    );
     expect(warn(xml)).toHaveLength(0);
   });
 
   it('flags D.C. and D.S. jumps, which are not expanded', () => {
     const xml = score(
-      measure(1, `<direction><direction-type><words>D.C. al Fine</words></direction-type></direction>` + note('C', 4)),
+      measure(
+        1,
+        `<direction><direction-type><words>D.C. al Fine</words></direction-type></direction>` +
+          note('C', 4),
+      ),
     );
     expect(warn(xml).join()).toMatch(/jumps/);
   });
@@ -106,7 +112,9 @@ describe('warning about what cannot be graded', () => {
   });
 
   it('describes the effect in the player’s terms, not the file format’s', () => {
-    const xml = score(measure(1, note('C', 4, 1) + note('E', 4, 2) + note('G', 3, 5) + note('B', 3, 6)));
+    const xml = score(
+      measure(1, note('C', 4, 1) + note('E', 4, 2) + note('G', 3, 5) + note('B', 3, 6)),
+    );
     const [w] = analyseScore(parse(xml)).warnings;
     // The point is that a player can act on it, so it says what to do.
     expect(w.effect).toMatch(/practise one hand at a time/);

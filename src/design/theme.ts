@@ -23,8 +23,7 @@ export type ThemeId = (typeof THEMES)[number]['id'];
 
 export const DEFAULT_THEME: ThemeId = 'music-desk';
 
-const isTheme = (value: string | null): value is ThemeId =>
-  THEMES.some((t) => t.id === value);
+const isTheme = (value: string | null): value is ThemeId => THEMES.some((t) => t.id === value);
 
 export function loadTheme(): ThemeId {
   try {

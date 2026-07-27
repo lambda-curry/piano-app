@@ -292,7 +292,11 @@ const nav = navigator as Navigator & { deviceMemory?: number };
 $('device').textContent = [
   `${nav.hardwareConcurrency ?? '?'} cores`,
   nav.deviceMemory ? `${nav.deviceMemory}GB` : null,
-  /Android/i.test(nav.userAgent) ? 'Android' : /iPhone|iPad/.test(nav.userAgent) ? 'iOS' : 'desktop',
+  /Android/i.test(nav.userAgent)
+    ? 'Android'
+    : /iPhone|iPad/.test(nav.userAgent)
+      ? 'iOS'
+      : 'desktop',
 ]
   .filter(Boolean)
   .join(' · ');

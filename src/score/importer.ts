@@ -82,7 +82,9 @@ export async function fetchScore(url: string): Promise<ArrayBuffer> {
   const buffer = await res.arrayBuffer();
 
   if (/text\/html/.test(type) && !looksZipped(buffer)) {
-    throw new Error('that link is a web page, not a score file — link directly to the .musicxml or .mxl');
+    throw new Error(
+      'that link is a web page, not a score file — link directly to the .musicxml or .mxl',
+    );
   }
   return buffer;
 }

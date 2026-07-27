@@ -14,8 +14,8 @@ and the score follows you — it hears the notes through the microphone and wait
 marks, or moves on.
 
 It was built for one person learning to read music. It works: a complete beginner
-tried it and said he had *"learned more about reading music in the last 10 minutes
-than ever in my life."* That sentence is the product. Everything should serve it.
+tried it and said he had _"learned more about reading music in the last 10 minutes
+than ever in my life."_ That sentence is the product. Everything should serve it.
 
 **Who uses it:** adult beginners and near-beginners at an acoustic or digital
 piano. Not children, not professionals. Someone who can find middle C and wants
@@ -62,14 +62,14 @@ interesting one here.
 
 ## Screens
 
-| Screen | Purpose |
-| --- | --- |
-| **Shelf** *(home)* | What you're working on. Pieces underway with progress, then wanted, then learned. |
-| **Library** | Everything you own — bundled, added from the catalogue, imported. |
-| **Catalogue** | Free public-domain pieces to browse and add. |
-| **Practice** | The product. Sheet music, a cursor that follows you, floating controls. |
-| **Progress** | Stats and which notes you're weakest on. |
-| **Import** | Add a MusicXML file or a link. |
+| Screen             | Purpose                                                                           |
+| ------------------ | --------------------------------------------------------------------------------- |
+| **Shelf** _(home)_ | What you're working on. Pieces underway with progress, then wanted, then learned. |
+| **Library**        | Everything you own — bundled, added from the catalogue, imported.                 |
+| **Catalogue**      | Free public-domain pieces to browse and add.                                      |
+| **Practice**       | The product. Sheet music, a cursor that follows you, floating controls.           |
+| **Progress**       | Stats and which notes you're weakest on.                                          |
+| **Import**         | Add a MusicXML file or a link.                                                    |
 
 **Practice is the product; the rest is navigation to it.** If a design decision
 helps the shelf but hurts practice, it is the wrong decision.
@@ -117,7 +117,7 @@ Please do not relitigate these without a reason; each cost something to learn.
    after 4s; tapping the score brings them back. They overlay rather than occupy
    layout, because reflowing the score mid-practice loses the player's place.
 4. **Feedback lives on the notes, not the chrome.** A full-screen flash is
-   disorienting and says nothing about *where*. Current note highlights, played
+   disorienting and says nothing about _where_. Current note highlights, played
    notes recede, fumbles stay red, corrected ones amber.
 5. **Note names are off by default.** The app exists to teach reading; a
    permanent "play E4" readout teaches reading the readout.
@@ -131,14 +131,14 @@ Please do not relitigate these without a reason; each cost something to learn.
 This vocabulary evolved piecemeal and needs systematising rather than replacing —
 it is load-bearing and was tuned against real use.
 
-| Meaning | Now | Notes |
-| --- | --- | --- |
-| Current note / active | `#1f7ae0` blue | Also the primary action colour, which may be a conflict |
-| Played, fine | `#a8b2bd` grey | Recedes so the eye is pulled forward |
-| Fumbled, left standing | `#e5484d` red | |
-| Fumbled, then fixed | `#e0a109` amber | A repaired mistake is not the same as one that stands |
-| Never played | `#c9d1d9` outline | |
-| Learned / hearing you | `#3fb950` green | |
+| Meaning                | Now               | Notes                                                   |
+| ---------------------- | ----------------- | ------------------------------------------------------- |
+| Current note / active  | `#1f7ae0` blue    | Also the primary action colour, which may be a conflict |
+| Played, fine           | `#a8b2bd` grey    | Recedes so the eye is pulled forward                    |
+| Fumbled, left standing | `#e5484d` red     |                                                         |
+| Fumbled, then fixed    | `#e0a109` amber   | A repaired mistake is not the same as one that stands   |
+| Never played           | `#c9d1d9` outline |                                                         |
+| Learned / hearing you  | `#3fb950` green   |                                                         |
 
 Note the collision: **blue means both "this is the note you must play" and "this
 is the button to press."** Inside the score and inside the chrome those never
@@ -197,7 +197,7 @@ Worth looking at, and why:
   tokens and primitives, not a dependency.
 - React 19, Vite, TypeScript. Components are small and unopinionated.
 - The score is rendered by **OpenSheetMusicDisplay** into SVG. Its internals are
-  not ours to restyle, but individual notes *can* be recoloured — that is how
+  not ours to restyle, but individual notes _can_ be recoloured — that is how
   feedback works today.
 - Run it with `pnpm dev`; add `?silent=1` to click through every screen without a
   microphone or a piano.

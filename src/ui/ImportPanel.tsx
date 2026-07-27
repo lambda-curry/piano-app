@@ -96,7 +96,11 @@ export function ImportPanel({ onImported, onClose }: Props) {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
-          <button className="ghost small" disabled={busy || !url.trim()} onClick={() => void handle(() => fetchScore(url))}>
+          <button
+            className="ghost small"
+            disabled={busy || !url.trim()}
+            onClick={() => void handle(() => fetchScore(url))}
+          >
             Fetch
           </button>
         </div>

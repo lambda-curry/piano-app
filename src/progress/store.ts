@@ -140,7 +140,11 @@ export function save(data: ProgressData): void {
  * `totalNotes` is what the piece asks for, not what was attempted — without it
  * a session that stopped early is indistinguishable from a full run-through.
  */
-export function recordSession(pieceId: string, results: StepResult[], totalNotes: number): ProgressData {
+export function recordSession(
+  pieceId: string,
+  results: StepResult[],
+  totalNotes: number,
+): ProgressData {
   const data = load();
 
   for (const r of results) {
@@ -222,7 +226,8 @@ export function weakNotes(data: ProgressData, minSeen = 3, minPriority = 0.15): 
     if (stat.seen < minSeen) continue;
     const pitch = Number(key);
     const accuracy = stat.correct / stat.seen;
-    const shortfall = (stat.wrong + stat.missed + stat.corrected * (1 - CORRECTION_CREDIT)) / stat.seen;
+    const shortfall =
+      (stat.wrong + stat.missed + stat.corrected * (1 - CORRECTION_CREDIT)) / stat.seen;
     // 1.5s of hesitation counts about as much as getting it wrong outright.
     const hesitationPenalty = Math.min(1, stat.meanHesitationMs / 1500);
     const priority = shortfall * 0.7 + hesitationPenalty * 0.3;
@@ -231,7 +236,13 @@ export function weakNotes(data: ProgressData, minSeen = 3, minPriority = 0.15): 
     // under "work on this" is noise that buries the notes that need attention.
     if (priority < minPriority) continue;
 
-    out.push({ pitch, accuracy, seen: stat.seen, meanHesitationMs: stat.meanHesitationMs, priority });
+    out.push({
+      pitch,
+      accuracy,
+      seen: stat.seen,
+      meanHesitationMs: stat.meanHesitationMs,
+      priority,
+    });
   }
 
   return out.sort((a, b) => b.priority - a.priority);

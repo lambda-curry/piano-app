@@ -5,8 +5,8 @@ the score follows you — it hears the notes through the microphone and waits,
 marks, or moves on.
 
 Built for one person learning to read music, and it works: a complete beginner
-tried it and said he'd *"learned more about reading music in the last 10 minutes
-than ever in my life."*
+tried it and said he'd _"learned more about reading music in the last 10 minutes
+than ever in my life."_
 
 ## What it does
 
@@ -51,7 +51,7 @@ pnpm serve    # serves the production build for sharing
 The interesting constraint is that **the score already says what comes next**, so
 the question is never "what note is this?" — only "did the expected note just
 start?" That is a few hundred FFT bin lookups rather than a neural net, and the
-difference is the cursor moving *with* the playing instead of half a second
+difference is the cursor moving _with_ the playing instead of half a second
 behind it.
 
 ```

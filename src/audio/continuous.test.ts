@@ -45,7 +45,10 @@ function playThrough(midis: number[], gapMs: number) {
     const res = d.verify(buf.subarray(start, start + WINDOW), [midis[expectedIdx]]);
     if (res.present.includes(midis[expectedIdx])) {
       const struckAt = gap * (expectedIdx + 1);
-      found.push({ midi: midis[expectedIdx], atMs: (((start + WINDOW) - struckAt) / SAMPLE_RATE) * 1000 });
+      found.push({
+        midi: midis[expectedIdx],
+        atMs: ((start + WINDOW - struckAt) / SAMPLE_RATE) * 1000,
+      });
       expectedIdx++;
     }
   }

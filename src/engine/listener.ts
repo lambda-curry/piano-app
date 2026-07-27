@@ -257,5 +257,4 @@ export class Listener {
 
     return out.sort((a, b) => a.at - b.at);
   }
-
 }

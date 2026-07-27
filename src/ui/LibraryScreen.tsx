@@ -24,7 +24,14 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Stretching',
 };
 
-export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChanged, nonce }: Props) {
+export function LibraryScreen({
+  onPick,
+  onImport,
+  onBrowse,
+  onShelfView,
+  onChanged,
+  nonce,
+}: Props) {
   const progress = useMemo(() => load(), [nonce]);
   const imported = useMemo(() => importedPieces(), [nonce]);
 
@@ -56,62 +63,62 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
             const shelved = onShelf(p.id);
             return (
               <div key={p.id} className="piece-row">
-              <button className="piece" onClick={() => onPick(p)}>
-                <span className="piece-main">
-                  <strong>{p.title}</strong>
-                  <span className="piece-sub">
-                    {p.composer}
-                    {timeAgo(stat?.lastPlayed) && (
-                      <span className="when">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
-                    )}
+                <button className="piece" onClick={() => onPick(p)}>
+                  <span className="piece-main">
+                    <strong>{p.title}</strong>
+                    <span className="piece-sub">
+                      {p.composer}
+                      {timeAgo(stat?.lastPlayed) && (
+                        <span className="when">{` · ${timeAgo(stat?.lastPlayed)}`}</span>
+                      )}
+                    </span>
                   </span>
-                </span>
-                <span className="piece-meta">
-                  {/* Only a completed run-through earns a percentage. Until
+                  <span className="piece-meta">
+                    {/* Only a completed run-through earns a percentage. Until
                       then, show how far she has actually got — a partial run
                       showing "100%" reads as mastered when it isn't. */}
-                  {stat?.completed
-                    ? `${Math.round(stat.bestAccuracy * 100)}%`
-                    : stat?.furthestNotes && stat.totalNotes
-                      ? `${stat.furthestNotes}/${stat.totalNotes}`
-                      : ''}
-                  <span className="chev">›</span>
-                </span>
-              </button>
-              {/* Shelving without playing: the "want to get to this" half of
+                    {stat?.completed
+                      ? `${Math.round(stat.bestAccuracy * 100)}%`
+                      : stat?.furthestNotes && stat.totalNotes
+                        ? `${stat.furthestNotes}/${stat.totalNotes}`
+                        : ''}
+                    <span className="chev">›</span>
+                  </span>
+                </button>
+                {/* Shelving without playing: the "want to get to this" half of
                   what the shelf is for. */}
-              <ActionMenu
-                label={p.title}
-                actions={[
-                  shelved
-                    ? {
-                        label: 'Take off shelf',
-                        onSelect: () => {
-                          removeFromShelf(p.id);
-                          onChanged();
-                        },
-                      }
-                    : {
-                        label: 'Add to shelf',
-                        onSelect: () => {
-                          addToShelf(p.id, 'wanted');
-                          onChanged();
-                        },
-                      },
-                  ...(stat
-                    ? [
-                        {
-                          label: 'Start this piece over',
-                          destructive: true,
+                <ActionMenu
+                  label={p.title}
+                  actions={[
+                    shelved
+                      ? {
+                          label: 'Take off shelf',
                           onSelect: () => {
-                            resetPiece(p.id);
+                            removeFromShelf(p.id);
+                            onChanged();
+                          },
+                        }
+                      : {
+                          label: 'Add to shelf',
+                          onSelect: () => {
+                            addToShelf(p.id, 'wanted');
                             onChanged();
                           },
                         },
-                      ]
-                    : []),
-                ]}
-              />
+                    ...(stat
+                      ? [
+                          {
+                            label: 'Start this piece over',
+                            destructive: true,
+                            onSelect: () => {
+                              resetPiece(p.id);
+                              onChanged();
+                            },
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </div>
             );
           })}
@@ -127,7 +134,8 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
                 <strong>{p.title}</strong>
                 <span className="piece-sub">
                   {p.composer}
-                  {p.warnings.length > 0 && ` · ${p.warnings.length} caveat${p.warnings.length > 1 ? 's' : ''}`}
+                  {p.warnings.length > 0 &&
+                    ` · ${p.warnings.length} caveat${p.warnings.length > 1 ? 's' : ''}`}
                 </span>
               </span>
               <span className="piece-meta">

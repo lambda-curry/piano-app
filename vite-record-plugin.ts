@@ -7,7 +7,15 @@
 // worth studying.
 
 import type { Plugin } from 'vite';
-import { appendFileSync, mkdirSync, readFileSync, rmSync, existsSync, statSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  existsSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { resolve } from 'node:path';
 
 const DIR = resolve(process.cwd(), 'recordings');
@@ -112,7 +120,10 @@ export function recordPlugin(): Plugin {
             const name = `${meta.pieceId ?? 'session'}-${stamp}`;
 
             mkdirSync(DIR, { recursive: true });
-            writeFileSync(resolve(DIR, `${name}.wav`), Buffer.concat([wavHeader(pcm.length, sampleRate), pcm]));
+            writeFileSync(
+              resolve(DIR, `${name}.wav`),
+              Buffer.concat([wavHeader(pcm.length, sampleRate), pcm]),
+            );
             writeFileSync(resolve(DIR, `${name}.json`), raw);
             rmSync(pcmPath, { force: true });
 

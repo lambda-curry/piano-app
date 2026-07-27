@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exportBackup, importBackup, load, recordSession, reset, resetPiece, weakNotes } from './store';
+import {
+  exportBackup,
+  importBackup,
+  load,
+  recordSession,
+  reset,
+  resetPiece,
+  weakNotes,
+} from './store';
 import type { StepResult } from '../engine/matcher';
 
 const result = (
@@ -25,7 +33,11 @@ beforeEach(() => {
 
 describe('recording', () => {
   it('accumulates per-note outcomes', () => {
-    recordSession('twinkle', [result([60], 'correct'), result([60], 'wrong'), result([62], 'missed')], 3);
+    recordSession(
+      'twinkle',
+      [result([60], 'correct'), result([60], 'wrong'), result([62], 'missed')],
+      3,
+    );
 
     const data = load();
     expect(data.notes[60].seen).toBe(2);
@@ -91,7 +103,11 @@ describe('recording', () => {
 
   it('keeps the furthest point across attempts', () => {
     recordSession('twinkle', [result([60], 'correct')], 10);
-    recordSession('twinkle', [result([60], 'correct'), result([62], 'correct'), result([64], 'wrong')], 10);
+    recordSession(
+      'twinkle',
+      [result([60], 'correct'), result([62], 'correct'), result([64], 'wrong')],
+      10,
+    );
     recordSession('twinkle', [result([60], 'correct')], 10);
 
     expect(load().pieces.twinkle.furthestNotes).toBe(3);

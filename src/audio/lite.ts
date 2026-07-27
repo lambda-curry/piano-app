@@ -105,7 +105,10 @@ export class LiteDetector {
   markAccepted(pitch: number): void {
     const level = this.lastSalience.get(pitch);
     if (level === undefined) return;
-    this.pitchHistory.set(pitch, Array.from({ length: PITCH_HISTORY }, () => level));
+    this.pitchHistory.set(
+      pitch,
+      Array.from({ length: PITCH_HISTORY }, () => level),
+    );
   }
 
   constructor(size = 8192) {
@@ -188,7 +191,10 @@ export class LiteDetector {
    * eighth, then stalled. Watching each expected pitch against its own recent
    * floor is immune to that, because a different note's attack cannot move it.
    */
-  verify(samples: Float32Array, expected: number[]): { onset: boolean; present: number[]; ms: number } {
+  verify(
+    samples: Float32Array,
+    expected: number[],
+  ): { onset: boolean; present: number[]; ms: number } {
     const t0 = performance.now();
     if (!expected.length) return { onset: false, present: [], ms: 0 };
 

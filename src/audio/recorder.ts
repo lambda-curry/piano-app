@@ -72,7 +72,12 @@ export class SessionRecorder {
       const done = await fetch(`/__record/finish?id=${id}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ pieceId: 'connection-probe', sampleRate: 22050, steps: [], events: [] }),
+        body: JSON.stringify({
+          pieceId: 'connection-probe',
+          sampleRate: 22050,
+          steps: [],
+          events: [],
+        }),
       });
       if (!done.ok) throw new Error(`finish HTTP ${done.status}`);
 
@@ -109,7 +114,13 @@ export class SessionRecorder {
 
   addEvent(kind: RecordedEvent['kind'], pitch?: number, step?: number, value?: number): void {
     if (!this.active) return;
-    this.events.push({ atMs: Math.round(performance.now() - this.started), kind, pitch, step, value });
+    this.events.push({
+      atMs: Math.round(performance.now() - this.started),
+      kind,
+      pitch,
+      step,
+      value,
+    });
   }
 
   private drain(): Int16Array {

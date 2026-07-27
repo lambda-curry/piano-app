@@ -14,17 +14,18 @@ Not a blank slate, not fluent. Reading notation is the skill she wants.
 
 ## Product decisions (grilled 2026-07-25)
 
-| # | Decision | Choice |
-|---|---|---|
-| 1 | Instrument / input | Mic-only. Digital keyboard tone detects better than acoustic. |
-| 2 | Skill level | Early-intermediate — skip absolute basics, real songs sooner. |
-| 3 | Detection scope | **Both hands, simple textures** — melody + bass + 2–3 note chords. |
-| 4 | Pacing | **Wait mode AND tempo mode in v1.** |
-| 5 | Repertoire | **Public-domain graded core + MusicXML/MIDI import.** |
-| 6 | Progress model | **Adaptive weak-note drilling** — per-note accuracy & hesitation, spaced repetition. |
-| 7 | Architecture | **Local-only PWA.** Offline, no accounts, no server. Backup export. |
+| #   | Decision           | Choice                                                                               |
+| --- | ------------------ | ------------------------------------------------------------------------------------ |
+| 1   | Instrument / input | Mic-only. Digital keyboard tone detects better than acoustic.                        |
+| 2   | Skill level        | Early-intermediate — skip absolute basics, real songs sooner.                        |
+| 3   | Detection scope    | **Both hands, simple textures** — melody + bass + 2–3 note chords.                   |
+| 4   | Pacing             | **Wait mode AND tempo mode in v1.**                                                  |
+| 5   | Repertoire         | **Public-domain graded core + MusicXML/MIDI import.**                                |
+| 6   | Progress model     | **Adaptive weak-note drilling** — per-note accuracy & hesitation, spaced repetition. |
+| 7   | Architecture       | **Local-only PWA.** Offline, no accounts, no server. Backup export.                  |
 
 ### Open follow-ups
+
 - Check her keyboard for a **headphone jack** (cable + USB-C adapter = clean,
   room-noise-free signal, far better accuracy than mic) and for an unnoticed
   `USB TO HOST` port or 5-pin MIDI DIN. Either would be a large upgrade.
@@ -34,7 +35,7 @@ Not a blank slate, not fluent. Reading notation is the skill she wants.
 **Polyphonic piano transcription is largely solved.** Mobile-AMT (EUSIPCO 2024)
 reports 96.72% onset F1 on MAESTRO — beating Onsets-and-Frames (94.80%) — while
 cutting compute 82.9% specifically to run real-time on mobile. Their augmentation
-work targets *in-the-wild* recordings: +14.3 note-F1 on realistic varied
+work targets _in-the-wild_ recordings: +14.3 note-F1 on realistic varied
 recording conditions. Phone-mic-in-a-room is the problem they set out to solve.
 
 **Score following is a mature field** (audio-to-score alignment). Matchmaker
@@ -43,7 +44,7 @@ transcription because you match against expected notes rather than recognize
 from nothing. Caveat: it's **Python**, so the online-DTW logic gets ported.
 
 **Harmonics are a red herring for trained models.** A C fundamental puts energy
-at G (3rd harmonic) and E (5th) — which is *why* the major triad is consonant.
+at G (3rd harmonic) and E (5th) — which is _why_ the major triad is consonant.
 This breaks naive FFT peak-picking, which is why hobbyist versions fail. It does
 not break modern detectors, because they key off **onset transients** (the
 percussive attack of a newly struck string), and a sounding overtone has no
@@ -59,24 +60,24 @@ over a sliding window. ~10x faster than real-time on desktop; unknown on her pho
 Ran both detectors against synthesised piano tones (real harmonic series, string
 inharmonicity, decay). No mic, no piano — pure correctness and timing.
 
-| Case | Expected | Basic Pitch | Lite |
-|---|---|---|---|
-| Single C4 | C4 | ✅ | ✅ |
-| Single G3 | G3 | ✅ | ✅ |
-| C major triad | C4 E4 G4 | ✅ | ✅ |
-| Octaves C3+C4 | C3 C4 | ✅ | ❌ C3 only |
-| Two hands | C3 C4 E4 G4 | ✅ | ❌ C3 E4 |
+| Case          | Expected    | Basic Pitch | Lite       |
+| ------------- | ----------- | ----------- | ---------- |
+| Single C4     | C4          | ✅          | ✅         |
+| Single G3     | G3          | ✅          | ✅         |
+| C major triad | C4 E4 G4    | ✅          | ✅         |
+| Octaves C3+C4 | C3 C4       | ✅          | ❌ C3 only |
+| Two hands     | C3 C4 E4 G4 | ✅          | ❌ C3 E4   |
 
 **Basic Pitch: 5/5 correct, including the harmonic-ghost trap.** It resolved the
 C-major triad without inventing notes and found all four notes across two hands.
 
 **Backend choice is the whole performance story.** Measured per 2s window:
 
-| Backend | Time | vs real-time |
-|---|---|---|
-| **WASM (SIMD)** | **172ms** | **11.7×** |
-| WebGL | ~1000ms | 2× |
-| CPU | 1400ms+ | ~1.4× |
+| Backend         | Time      | vs real-time |
+| --------------- | --------- | ------------ |
+| **WASM (SIMD)** | **172ms** | **11.7×**    |
+| WebGL           | ~1000ms   | 2×           |
+| CPU             | 1400ms+   | ~1.4×        |
 
 WASM beats WebGL ~2:1 because the net is small enough that GPU parallelism never
 repays the texture upload/readback round trip. Op profiling shows only ~106ms of
@@ -127,7 +128,7 @@ than silently misrendering.
 **The timeline comes from OSMD's own cursor**, not from re-parsing the notation.
 That guarantees step N is exactly where the visual cursor lands after N calls to
 `next()` — the two cannot drift. Note that the matcher skips rest-only steps, so
-its internal index is *not* the cursor position; `StepView.index` carries the
+its internal index is _not_ the cursor position; `StepView.index` carries the
 real one.
 
 **Score-informed filtering is where the noise problem finally goes away.** The
@@ -148,6 +149,7 @@ mid-range Android is 4× slower, that's ~700ms per 2s window — still ~3× real
 and comfortably viable.
 
 Remaining to measure, in order:
+
 1. **Jake's iPhone** over the tailnet (`pnpm cert && pnpm dev`). Note iOS is
    WebKit, not Blink, and ignores the requested AudioContext rate — the mic layer
    resamples to 22050 when that happens. An iPhone result is indicative, not

@@ -28,7 +28,11 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font:
+    16px/1.5 ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
   overscroll-behavior: none;
 }
 
@@ -725,7 +729,7 @@ button {
    across phone sizes, tablets and split-screen, where a fixed max-height
    silently stops matching. */
 
-@media (min-aspect-ratio: 4 / 3) {
+@media (min-aspect-ratio: 4/3) {
   /* Setup controls sit beside the music rather than under it: vertical space is
      the scarce resource in landscape, and the staff wants all of it. */
   .practice {
@@ -809,9 +813,15 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.tally-wrong { color: #e5484d; }
-.tally-corrected { color: #e0a109; }
-.tally-missed { color: var(--muted); }
+.tally-wrong {
+  color: #e5484d;
+}
+.tally-corrected {
+  color: #e0a109;
+}
+.tally-missed {
+  color: var(--muted);
+}
 
 /* ---------- import ---------- */
 

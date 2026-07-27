@@ -48,7 +48,12 @@ export interface ParsedMeasure {
 
 const STEP_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-export function parsePitch(token: string): { step: string; alter: number; octave: number; midi: number } {
+export function parsePitch(token: string): {
+  step: string;
+  alter: number;
+  octave: number;
+  midi: number;
+} {
   const m = /^([A-G])(#{1,2}|b{1,2})?(-?\d)$/.exec(token);
   if (!m) throw new Error(`Bad pitch: "${token}"`);
   const [, step, acc, oct] = m;
@@ -91,6 +96,7 @@ export function parseVoice(source: string): ParsedMeasure[] {
     current.push({ pitches, ticks, type: TYPE_NAMES[duration], dots });
   }
 
-  if (current.length) measures.push({ notes: current, ticks: current.reduce((a, n) => a + n.ticks, 0) });
+  if (current.length)
+    measures.push({ notes: current, ticks: current.reduce((a, n) => a + n.ticks, 0) });
   return measures;
 }

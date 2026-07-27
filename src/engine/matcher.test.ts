@@ -4,7 +4,8 @@ import { Matcher, type StepView } from './matcher';
 const steps = (spec: number[][]): StepView[] =>
   spec.map((pitches, i) => ({ index: i, pitches, beat: i, duration: 1 }));
 
-const play = (m: Matcher, pitch: number, at: number) => m.observe([{ pitch, at, confidence: 0.9 }], at);
+const play = (m: Matcher, pitch: number, at: number) =>
+  m.observe([{ pitch, at, confidence: 0.9 }], at);
 
 describe('wait mode', () => {
   it('advances only when the expected note is played', () => {

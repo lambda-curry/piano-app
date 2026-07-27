@@ -128,9 +128,7 @@ export function CatalogueScreen({ onAdded, onClose }: Props) {
       ))}
 
       {items && (
-        <p className="hint license-note">
-          All public domain — free to play, copy and share.
-        </p>
+        <p className="hint license-note">All public domain — free to play, copy and share.</p>
       )}
     </div>
   );

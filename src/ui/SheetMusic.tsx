@@ -30,8 +30,16 @@ export type CursorStyle = 'bar' | 'playhead' | 'spotlight' | 'highlight';
 
 export const CURSOR_STYLES: { id: CursorStyle; label: string; blurb: string }[] = [
   { id: 'bar', label: 'Band', blurb: 'Translucent bar across the staff (the default everywhere)' },
-  { id: 'playhead', label: 'Playhead', blurb: 'Thin line, like a DAW — notes colour as you play them' },
-  { id: 'spotlight', label: 'Spotlight', blurb: 'No line at all; the next notes glow, played notes fade back' },
+  {
+    id: 'playhead',
+    label: 'Playhead',
+    blurb: 'Thin line, like a DAW — notes colour as you play them',
+  },
+  {
+    id: 'spotlight',
+    label: 'Spotlight',
+    blurb: 'No line at all; the next notes glow, played notes fade back',
+  },
   { id: 'highlight', label: 'Highlighter', blurb: 'Soft rounded wash behind the current beat' },
 ];
 
@@ -87,7 +95,16 @@ const OUTCOME_COLOUR: Record<StepOutcome, string> = {
  */
 const FOLLOW_TAU_MS = 190;
 
-export function SheetMusic({ piece, layout, zoom, cursorStyle, outcomes, cursorStep, onReady, onError }: Props) {
+export function SheetMusic({
+  piece,
+  layout,
+  zoom,
+  cursorStyle,
+  outcomes,
+  cursorStep,
+  onReady,
+  onError,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);

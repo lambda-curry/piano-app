@@ -82,7 +82,10 @@ export function analyseScore(doc: Document): ScoreFacts {
   }
 
   if (doc.querySelector('time-modification')) {
-    warnings.push({ feature: 'Triplets', effect: 'notes are graded, timing may drift in tempo mode' });
+    warnings.push({
+      feature: 'Triplets',
+      effect: 'notes are graded, timing may drift in tempo mode',
+    });
   }
   if (doc.querySelector('grace')) {
     warnings.push({ feature: 'Grace notes', effect: 'expected like ordinary notes' });

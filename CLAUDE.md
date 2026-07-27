@@ -82,6 +82,6 @@ valuable thing the app holds; `resetPiece` deliberately leaves them alone.
 
 ## Conventions
 
-Comments explain *why*, never *what* — the code already says what. Most comments
+Comments explain _why_, never _what_ — the code already says what. Most comments
 in here record something that was learned the hard way, so if one seems to state
 the obvious, check whether it's actually recording a constraint before deleting.

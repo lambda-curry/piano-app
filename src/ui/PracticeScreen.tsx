@@ -128,7 +128,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
       setChromeUp(false);
       setResults(final);
       if (final.length) {
-        const total = timeline ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length : 0;
+        const total = timeline
+          ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length
+          : 0;
         recordSession(piece.id, final, total);
         // Having played it is the strongest possible signal that it belongs on
         // the shelf, so it goes there without being asked.
@@ -375,7 +377,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const fumbled = results.filter((r) => r.outcome === 'wrong').length;
   const corrected = results.filter((r) => r.outcome === 'corrected').length;
   const missed = results.filter((r) => r.outcome === 'missed').length;
-  const totalNotes = timeline ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length : 0;
+  const totalNotes = timeline
+    ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length
+    : 0;
   const reachedEnd = totalNotes > 0 && results.length >= totalNotes;
 
   return (
@@ -433,7 +437,11 @@ export function PracticeScreen({ piece, onExit }: Props) {
                 Restart
               </button>
               <span className="chrome-gap" />
-              <button className="chrome-btn" onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
+              <button
+                className="chrome-btn"
+                onClick={() => setZoom(zoomIdx - 1)}
+                disabled={zoomIdx === 0}
+              >
                 A−
               </button>
               <button
@@ -446,7 +454,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
               <button className={`chrome-btn ${showNames ? 'on' : ''}`} onClick={toggleNames}>
                 Names
               </button>
-              <button className="chrome-btn" onClick={() => finish(matcher.current?.allResults ?? [])}>
+              <button
+                className="chrome-btn"
+                onClick={() => finish(matcher.current?.allResults ?? [])}
+              >
                 Finish
               </button>
             </div>
@@ -589,7 +600,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
           <div className="score-line">
             <span className="big">{accuracy}%</span>
             <span className="label">
-              clean · {results.filter((r) => r.outcome === 'correct').length} of {results.length} played
+              clean · {results.filter((r) => r.outcome === 'correct').length} of {results.length}{' '}
+              played
             </span>
           </div>
           {/* Fumbles are their own number rather than folded into the score: a
@@ -610,7 +622,11 @@ export function PracticeScreen({ piece, onExit }: Props) {
           {/* Shown here as well as in setup: Finish switches panels, so a
               recording's outcome was previously reported to a screen that had
               already been replaced. */}
-          {recordNote && <p className={recordNote.startsWith('Saved') ? 'hint good-text' : 'hint'}>{recordNote}</p>}
+          {recordNote && (
+            <p className={recordNote.startsWith('Saved') ? 'hint good-text' : 'hint'}>
+              {recordNote}
+            </p>
+          )}
           <div className="row-2">
             <button className="primary" onClick={() => setPhase('setup')}>
               Again

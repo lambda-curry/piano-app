@@ -29,7 +29,9 @@ interface Meta {
 
 function loadFixture() {
   const wav = readFileSync(resolve(HERE, '__fixtures__/ode-right-hand.wav'));
-  const meta = JSON.parse(readFileSync(resolve(HERE, '__fixtures__/ode-right-hand.json'), 'utf8')) as Meta;
+  const meta = JSON.parse(
+    readFileSync(resolve(HERE, '__fixtures__/ode-right-hand.json'), 'utf8'),
+  ) as Meta;
   const n = (wav.length - 44) / 2;
   const samples = new Float32Array(n);
   for (let i = 0; i < n; i++) samples[i] = wav.readInt16LE(44 + i * 2) / 0x8000;
@@ -74,7 +76,10 @@ describe('real keyboard through a phone mic', () => {
   });
 
   it('finds the eight notes that were actually played', () => {
-    const found = playThrough(samples, playable.map((s) => s.pitches));
+    const found = playThrough(
+      samples,
+      playable.map((s) => s.pitches),
+    );
     // The take stops after eight notes — the player gave up when the app fell
     // behind — so eight is the whole of what is there to find.
     expect(found.length).toBeGreaterThanOrEqual(8);
@@ -84,12 +89,18 @@ describe('real keyboard through a phone mic', () => {
   it('catches the opening note, not just the second one', () => {
     // The live session missed this one and never recovered: the player was then
     // permanently one note ahead of the cursor.
-    const found = playThrough(samples, playable.map((s) => s.pitches));
+    const found = playThrough(
+      samples,
+      playable.map((s) => s.pitches),
+    );
     expect(found[0].atMs).toBeLessThan(1800);
   });
 
   it('tracks the player rather than trailing them', () => {
-    const found = playThrough(samples, playable.map((s) => s.pitches));
+    const found = playThrough(
+      samples,
+      playable.map((s) => s.pitches),
+    );
     const gaps = found.slice(1, 8).map((f, i) => f.atMs - found[i].atMs);
     // Played at roughly 600ms per note; detection must keep that spacing rather
     // than compressing or stretching it.

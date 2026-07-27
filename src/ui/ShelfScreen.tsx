@@ -28,7 +28,10 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
       shelfItems()
         .map((item) => ({ item, piece: owned.find((p) => p.id === item.pieceId) }))
         // A piece can be removed from the library while still shelved.
-        .filter((x): x is { item: ReturnType<typeof shelfItems>[number]; piece: PlayablePiece } => !!x.piece),
+        .filter(
+          (x): x is { item: ReturnType<typeof shelfItems>[number]; piece: PlayablePiece } =>
+            !!x.piece,
+        ),
     [nonce, owned],
   );
 
@@ -146,7 +149,8 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
               <span className="piece-main">
                 <strong>{piece.title}</strong>
                 <span className="piece-sub">
-                  All {item.stat?.totalNotes} notes · best {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}%
+                  All {item.stat?.totalNotes} notes · best{' '}
+                  {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}%
                   {timeAgo(item.stat?.lastPlayed) && (
                     <span className="when">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
                   )}

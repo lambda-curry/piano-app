@@ -65,7 +65,9 @@ const meta: Meta = JSON.parse(readFileSync(`${base}.json`, 'utf8'));
 
 const playable = meta.steps.filter((s) => s.pitches.length);
 console.log(`\n${meta.pieceId} · ${meta.hand} hand · ${meta.mode} mode`);
-console.log(`${(samples.length / sampleRate).toFixed(1)}s @ ${sampleRate}Hz · ${playable.length} notes expected\n`);
+console.log(
+  `${(samples.length / sampleRate).toFixed(1)}s @ ${sampleRate}Hz · ${playable.length} notes expected\n`,
+);
 
 // Replay the app's own logic, including the guards the listener applies — without
 // them the numbers here describe a detector the app doesn't actually run.
@@ -110,24 +112,33 @@ console.log(`unmatched onsets (wrong notes or noise): ${extraOnsets}`);
 
 if (hits.length < playable.length) {
   const stuckOn = playable[hits.length];
-  console.log(`\nSTALLED waiting for ${stuckOn.pitches.map(name).join('+')} (note ${hits.length + 1})`);
+  console.log(
+    `\nSTALLED waiting for ${stuckOn.pitches.map(name).join('+')} (note ${hits.length + 1})`,
+  );
   const lastAt = hits.length ? hits[hits.length - 1].atMs : 0;
-  console.log(`last detection at ${(lastAt / 1000).toFixed(2)}s, audio runs to ${(samples.length / sampleRate).toFixed(2)}s`);
+  console.log(
+    `last detection at ${(lastAt / 1000).toFixed(2)}s, audio runs to ${(samples.length / sampleRate).toFixed(2)}s`,
+  );
 }
 
 // Gaps between detections show whether the detector kept pace or fell behind.
 if (hits.length > 1) {
   const gaps = hits.slice(1).map((h, i) => h.atMs - hits[i].atMs);
   const sorted = [...gaps].sort((a, b) => a - b);
-  console.log(`\ninter-note gaps: min ${Math.round(sorted[0])}ms · median ${Math.round(sorted[Math.floor(sorted.length / 2)])}ms · max ${Math.round(sorted[sorted.length - 1])}ms`);
+  console.log(
+    `\ninter-note gaps: min ${Math.round(sorted[0])}ms · median ${Math.round(sorted[Math.floor(sorted.length / 2)])}ms · max ${Math.round(sorted[sorted.length - 1])}ms`,
+  );
 }
 
 // What the live run actually did, for comparison against this replay.
 const live = meta.events.filter((e) => e.kind === 'detected');
 console.log(`\nlive run detected ${live.length} notes; this replay found ${hits.length}`);
 if (live.length !== hits.length) {
-  console.log('(a difference means the live path saw something the offline replay does not — check gate/refractory)');
+  console.log(
+    '(a difference means the live path saw something the offline replay does not — check gate/refractory)',
+  );
 }
 
 console.log('\nfirst 12 detections:');
-for (const h of hits.slice(0, 12)) console.log(`  ${(h.atMs / 1000).toFixed(2)}s  ${name(h.pitch)}`);
+for (const h of hits.slice(0, 12))
+  console.log(`  ${(h.atMs / 1000).toFixed(2)}s  ${name(h.pitch)}`);

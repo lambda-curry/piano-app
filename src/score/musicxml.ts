@@ -21,7 +21,8 @@ export interface PieceSource {
   pickup?: boolean;
 }
 
-const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!);
+const esc = (s: string) =>
+  s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!);
 
 function renderNote(note: ParsedNote, voice: number, staff: number): string {
   const tail = `<duration>${note.ticks}</duration><voice>${voice}</voice><type>${note.type}</type>${'<dot/>'.repeat(note.dots)}<staff>${staff}</staff>`;
@@ -61,7 +62,9 @@ export function toMusicXML(piece: PieceSource): string {
       );
     }
     if (lhM && lhM.ticks !== expected) {
-      throw new Error(`${piece.id}: LH measure ${i + 1} has ${lhM.ticks} ticks, expected ${expected}`);
+      throw new Error(
+        `${piece.id}: LH measure ${i + 1} has ${lhM.ticks} ticks, expected ${expected}`,
+      );
     }
 
     const attributes =
@@ -76,7 +79,8 @@ export function toMusicXML(piece: PieceSource): string {
 
     const rhXml = rhM.notes.map((n) => renderNote(n, 1, 1)).join('');
     const lhXml = lhM
-      ? `<backup><duration>${rhM.ticks}</duration></backup>` + lhM.notes.map((n) => renderNote(n, 5, 2)).join('')
+      ? `<backup><duration>${rhM.ticks}</duration></backup>` +
+        lhM.notes.map((n) => renderNote(n, 5, 2)).join('')
       : '';
 
     const implicit = piece.pickup && i === 0 ? ' implicit="yes"' : '';

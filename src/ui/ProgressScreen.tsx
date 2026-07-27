@@ -60,7 +60,9 @@ export function ProgressScreen({ onBack }: Props) {
       <section>
         <h2>Notes to work on</h2>
         {weak.length === 0 ? (
-          <p className="hint">Play a few pieces and the notes you find hardest will show up here.</p>
+          <p className="hint">
+            Play a few pieces and the notes you find hardest will show up here.
+          </p>
         ) : (
           <div className="weak-list">
             {weak.map((w) => (

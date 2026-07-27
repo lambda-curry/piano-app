@@ -42,10 +42,7 @@ export function App() {
 
   if (screen.name === 'catalogue') {
     return (
-      <CatalogueScreen
-        onAdded={refreshLibrary}
-        onClose={() => setScreen({ name: 'library' })}
-      />
+      <CatalogueScreen onAdded={refreshLibrary} onClose={() => setScreen({ name: 'library' })} />
     );
   }
 

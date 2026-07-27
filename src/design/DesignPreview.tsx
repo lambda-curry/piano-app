@@ -76,7 +76,12 @@ export function DesignPreview() {
       <Section title="Score for a piece">
         <div
           className="ds-surface"
-          style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-6)', maxWidth: 560 }}
+          style={{
+            padding: 'var(--space-6)',
+            display: 'grid',
+            gap: 'var(--space-6)',
+            maxWidth: 560,
+          }}
         >
           <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
             <div className="ds-score">
@@ -84,7 +89,13 @@ export function DesignPreview() {
               <span className="ds-eyebrow">of this piece you can read on sight</span>
             </div>
             <Meter value={0.51} />
-            <div style={{ fontFamily: 'var(--font-title)', fontSize: 'var(--text-sm)', color: 'var(--room-ink-muted)' }}>
+            <div
+              style={{
+                fontFamily: 'var(--font-title)',
+                fontSize: 'var(--text-sm)',
+                color: 'var(--room-ink-muted)',
+              }}
+            >
               18 of 35 notes, played right first time and without hunting for them.
             </div>
           </div>
@@ -107,7 +118,11 @@ export function DesignPreview() {
           {[
             { title: 'Prelude in C major, BWV 846', sub: '51% read on sight', meta: '51%' },
             { title: 'Gymnopédie No. 1', sub: 'Not started', meta: '—' },
-            { title: 'The Entertainer (arr. for beginners, simplified)', sub: '3 fumbled · yesterday', meta: '44%' },
+            {
+              title: 'The Entertainer (arr. for beginners, simplified)',
+              sub: '3 fumbled · yesterday',
+              meta: '44%',
+            },
           ].map((r) => (
             <div key={r.title} className="ds-row" tabIndex={0}>
               <span className="ds-row__main">
@@ -137,19 +152,37 @@ export function DesignPreview() {
       </Section>
 
       <Section title="Paper, and how notes are marked on it">
-        <div className="ds-paper" style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-4)' }}>
+        <div
+          className="ds-paper"
+          style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-4)' }}
+        >
           <div className="ds-eyebrow">Now playing</div>
-          <div style={{ fontFamily: 'var(--font-title)', fontSize: 'var(--text-xl)', color: 'var(--paper-ink)' }}>
+          <div
+            style={{
+              fontFamily: 'var(--font-title)',
+              fontSize: 'var(--text-xl)',
+              color: 'var(--paper-ink)',
+            }}
+          >
             Minuet in G major
           </div>
-          <div style={{ fontFamily: 'var(--font-title)', fontSize: 'var(--text-sm)', color: 'var(--paper-ink-muted)' }}>
+          <div
+            style={{
+              fontFamily: 'var(--font-title)',
+              fontSize: 'var(--text-sm)',
+              color: 'var(--paper-ink-muted)',
+            }}
+          >
             Christian Petzold, once attributed to J. S. Bach
           </div>
           <hr style={{ border: 0, borderTop: '1px solid var(--paper-line)', margin: 0 }} />
           {/* The marks belong on paper, which is the only place they ever appear. */}
           <div style={{ display: 'flex', gap: 'var(--space-6)', flexWrap: 'wrap' }}>
             {MARKS.map((m) => (
-              <span key={m.mark} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+              <span
+                key={m.mark}
+                style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}
+              >
                 <span
                   style={{
                     width: 13,
@@ -157,7 +190,8 @@ export function DesignPreview() {
                     borderRadius: '50%',
                     transform: 'rotate(-20deg)',
                     background: m.mark === 'unplayed' ? 'transparent' : `var(--mark-${m.mark})`,
-                    boxShadow: m.mark === 'unplayed' ? `inset 0 0 0 1.5px var(--mark-unplayed)` : 'none',
+                    boxShadow:
+                      m.mark === 'unplayed' ? `inset 0 0 0 1.5px var(--mark-unplayed)` : 'none',
                   }}
                 />
                 <span
@@ -177,7 +211,15 @@ export function DesignPreview() {
       </Section>
 
       <Section title="Stats and fields">
-        <div className="ds-surface" style={{ padding: 'var(--space-5)', display: 'flex', gap: 'var(--space-10)', flexWrap: 'wrap' }}>
+        <div
+          className="ds-surface"
+          style={{
+            padding: 'var(--space-5)',
+            display: 'flex',
+            gap: 'var(--space-10)',
+            flexWrap: 'wrap',
+          }}
+        >
           <div className="ds-stat">
             <span className="ds-stat__value">12</span>
             <span className="ds-eyebrow">Pieces on the shelf</span>
@@ -198,8 +240,8 @@ export function DesignPreview() {
             <div className="ds-empty__glyph">𝄞</div>
             <div className="ds-empty__title">Nothing on the shelf yet</div>
             <div className="ds-empty__body">
-              Pieces land here when you play them, or when you add one from the catalogue because you
-              want to learn it.
+              Pieces land here when you play them, or when you add one from the catalogue because
+              you want to learn it.
             </div>
             <button className="ds-btn is-primary">Browse the catalogue</button>
           </div>
@@ -220,7 +262,10 @@ export function DesignPreview() {
         alignItems: 'flex-start',
       }}
     >
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }} data-distance="hand">
+      <div
+        style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}
+        data-distance="hand"
+      >
         <div className="ds-seg" role="group" aria-label="Theme">
           {THEMES.map((t) => (
             <button key={t.id} aria-pressed={theme === t.id} onClick={() => pick(t.id)}>

@@ -103,7 +103,10 @@ export const CASES: TestCase[] = [
 export const describe = (notes: number[]) => notes.map(midiToName).join(' ');
 
 /** Symmetric scoring so a detector can't win by reporting every pitch. */
-export function score(expected: number[], got: number[]): { hits: number; missed: number[]; extra: number[] } {
+export function score(
+  expected: number[],
+  got: number[],
+): { hits: number; missed: number[]; extra: number[] } {
   const exp = new Set(expected);
   const g = new Set(got);
   return {

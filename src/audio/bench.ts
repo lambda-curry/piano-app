@@ -118,5 +118,10 @@ export async function profileOps(backend = 'webgl', top = 12) {
   input.dispose();
   model.dispose();
 
-  return { backend, totalKernelMs: Math.round(ranked.reduce((a, b) => a + b.ms, 0)), kernels: info.kernels.length, ranked };
+  return {
+    backend,
+    totalKernelMs: Math.round(ranked.reduce((a, b) => a + b.ms, 0)),
+    kernels: info.kernels.length,
+    ranked,
+  };
 }

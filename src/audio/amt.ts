@@ -75,7 +75,11 @@ export class AmtDetector {
    * and harmonic ghosts (a phantom C5 under a struck C4) peak around 0.55. 0.7
    * sits in the empty band between them with margin on both sides.
    */
-  async analyse(samples: Float32Array, onsetThreshold = 0.7, frameThreshold = 0.5): Promise<AmtResult | null> {
+  async analyse(
+    samples: Float32Array,
+    onsetThreshold = 0.7,
+    frameThreshold = 0.5,
+  ): Promise<AmtResult | null> {
     if (!this.bp || this.busy) return null;
     this.busy = true;
     const t0 = performance.now();

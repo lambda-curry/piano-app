@@ -5,7 +5,15 @@ import { forHand, type ScoreTimeline } from './model';
 // Requiring both is exactly what stalls a hands-separate practice run.
 const timeline = (): ScoreTimeline => ({
   steps: [
-    { index: 0, pitches: [48, 64], hands: ['left', 'right'], beat: 0, duration: 1, measure: 1, isRest: false },
+    {
+      index: 0,
+      pitches: [48, 64],
+      hands: ['left', 'right'],
+      beat: 0,
+      duration: 1,
+      measure: 1,
+      isRest: false,
+    },
     { index: 1, pitches: [64], hands: ['right'], beat: 1, duration: 1, measure: 1, isRest: false },
     { index: 2, pitches: [48], hands: ['left'], beat: 2, duration: 1, measure: 1, isRest: false },
     { index: 3, pitches: [], hands: [], beat: 3, duration: 1, measure: 1, isRest: true },
