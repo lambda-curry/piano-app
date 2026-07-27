@@ -7,3 +7,4 @@ export { Screen } from './Screen';
 export { Stat } from './Stat';
 export { Meter } from './Meter';
 export { Panel } from './Panel';
+export { Disclosure } from './Disclosure';

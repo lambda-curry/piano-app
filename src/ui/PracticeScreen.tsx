@@ -9,7 +9,7 @@ import { SheetMusic, CURSOR_STYLES } from './SheetMusic';
 import { setSetting, useSetting } from '../settings';
 import { useWakeLock } from './useWakeLock';
 import { SessionRecorder } from '../audio/recorder';
-import { Button, cx, Meter, Panel, Segmented } from './kit';
+import { Button, cx, Disclosure, Meter, Panel, Segmented } from './kit';
 import { usePracticeSession } from './usePracticeSession';
 
 /** Relative to the auto-fitted baseline, so 1 means "whatever fits this screen". */
@@ -52,7 +52,6 @@ export function PracticeScreen({ piece, onExit }: Props) {
   // dev server, which is fine when that is the developer and not fine the moment
   // anyone else is trying the app — so it has to be chosen deliberately.
   const [recordOn, setRecordOn] = useState(false);
-  const [showDisplay, setShowDisplay] = useState(false);
   const [chromeUp, setChromeUp] = useState(false);
   const chromeTimer = useRef<number | null>(null);
 
@@ -335,14 +334,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
           {/* Appearance is a set-once preference, so it stays folded away —
               on a landscape phone the rail is only ~390px tall and every
               always-visible control pushes Start off the screen. */}
-          <button
-            className="cursor-pointer text-left font-label text-2xs uppercase tracking-caps text-ink-muted hover:text-ink"
-            onClick={() => setShowDisplay((v) => !v)}
-          >
-            Display {showDisplay ? '▾' : '▸'}
-          </button>
-
-          {showDisplay && (
+          <Disclosure label="Display">
             <>
               <div className="cursor-pick">
                 {CURSOR_STYLES.map((c) => (
@@ -377,30 +369,39 @@ export function PracticeScreen({ piece, onExit }: Props) {
                 </div>
               </div>
             </>
+          </Disclosure>
+
+          {/* Session capture is a developer tool, not a practice control, and it
+              was taking two slots in a rail that already scrolls. Folded away and
+              dev-only — recording uploads a player's audio to whoever is running
+              the server, so it stays something chosen deliberately. */}
+          {import.meta.env.DEV && (
+            <Disclosure label="Debug">
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  variant={recordOn ? 'danger' : 'default'}
+                  onClick={() => setRecordOn((v) => !v)}
+                >
+                  {recordOn ? '● Recording' : 'Record'}
+                </Button>
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => {
+                    setRecordNote('Testing…');
+                    void SessionRecorder.testConnection().then(setRecordNote);
+                  }}
+                >
+                  Test link
+                </Button>
+              </div>
+            </Disclosure>
           )}
 
-          {import.meta.env.DEV && (
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                className="flex-1"
-                variant={recordOn ? 'danger' : 'default'}
-                onClick={() => setRecordOn((v) => !v)}
-              >
-                {recordOn ? '● Recording' : 'Record (dev)'}
-              </Button>
-              <Button
-                size="sm"
-                className="flex-1"
-                onClick={() => {
-                  setRecordNote('Testing…');
-                  void SessionRecorder.testConnection().then(setRecordNote);
-                }}
-              >
-                Test link
-              </Button>
-            </div>
-          )}
+          {/* Outside the disclosure: a recording whose upload is failing has to
+              be visible without going looking for it, or a whole take is lost. */}
           {recordNote && <p className="font-title text-xs text-ink-muted">{recordNote}</p>}
 
           {/* Before playing it, hear it. Half of choosing what to learn is
