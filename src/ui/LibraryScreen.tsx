@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { removeImported } from '../score/importer';
-import { load, resetPiece } from '../progress/store';
+import { load, scoreOf, resetPiece } from '../progress/store';
 import { timeAgo } from '../progress/when';
 import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
 import { ActionMenu } from './ActionMenu';
@@ -74,14 +74,9 @@ export function LibraryScreen({
                     </span>
                   </span>
                   <span className="piece-meta">
-                    {/* Only a completed run-through earns a percentage. Until
-                      then, show how far she has actually got — a partial run
-                      showing "100%" reads as mastered when it isn't. */}
-                    {stat?.completed
-                      ? `${Math.round(stat.bestAccuracy * 100)}%`
-                      : stat?.furthestNotes && stat.totalNotes
-                        ? `${stat.furthestNotes}/${stat.totalNotes}`
-                        : ''}
+                    {/* One number, over the whole piece, so it can't be inflated
+                      by stopping early and never has to show an empty slot. */}
+                    {stat ? `${Math.round(scoreOf(stat) * 100)}%` : ''}
                     <span className="chev">›</span>
                   </span>
                 </button>

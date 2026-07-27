@@ -33,6 +33,15 @@ export const TEMPO_RUNGS = [0.5, 0.65, 0.8, 1] as const;
 /** Score needed for a run to certify the rung it was played at. */
 export const RUNG_CLEAR = 0.9;
 
+/**
+ * Slack on the threshold comparison.
+ *
+ * A run that earns exactly nine tenths sums to 0.8999999999999999 in binary
+ * floating point, and nobody should have to replay a piece because of how
+ * doubles round.
+ */
+const EPSILON = 1e-9;
+
 /** What a fumble you went back and fixed is worth against playing it right away. */
 export const CORRECTION_CREDIT = 0.5;
 
@@ -105,7 +114,7 @@ export function scoreRun(steps: ScoredStep[], tempo: number, totalNotes: number)
  */
 export function achievedRung(steps: ScoredStep[], written: number, totalNotes: number): number {
   for (let i = TEMPO_RUNGS.length - 1; i >= 0; i--) {
-    if (scoreRun(steps, written * TEMPO_RUNGS[i], totalNotes) >= RUNG_CLEAR) return i;
+    if (scoreRun(steps, written * TEMPO_RUNGS[i], totalNotes) >= RUNG_CLEAR - EPSILON) return i;
   }
   return -1;
 }

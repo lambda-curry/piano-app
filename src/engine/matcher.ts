@@ -37,6 +37,14 @@ export interface StepResult {
   played: number[];
   /** Milliseconds from the step becoming current to it being satisfied. */
   hesitationMs: number;
+  /**
+   * The note's own written duration in quarter notes.
+   *
+   * Carried through to scoring so hesitation is judged against the pace the
+   * music is written at — a run of quavers gets a tighter budget than a minim,
+   * with no threshold to invent.
+   */
+  beats: number;
   /** Signed timing error in ms; tempo mode only. */
   timingErrorMs?: number;
 }
@@ -354,6 +362,7 @@ export class Matcher {
       expected: [...step.pitches],
       played: [...this.satisfied],
       hesitationMs: now - this.stepEnteredAt,
+      beats: step.duration,
     };
 
     if (this.opts.mode === 'tempo') {

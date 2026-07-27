@@ -131,7 +131,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
         const total = timeline
           ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length
           : 0;
-        recordSession(piece.id, final, total);
+        recordSession(piece.id, final, total, piece.tempo);
         // Having played it is the strongest possible signal that it belongs on
         // the shelf, so it goes there without being asked.
         addToShelf(piece.id, 'practising');

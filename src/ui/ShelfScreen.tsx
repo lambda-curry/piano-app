@@ -6,9 +6,9 @@
 // below; anything learned settles at the bottom, kept rather than hidden so
 // there is visible evidence of progress.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { removeFromShelf, shelfItems, shelfProgress } from '../progress/shelf';
-import { resetPiece } from '../progress/store';
+import { acknowledgeRescore, rescoredFromV1, resetPiece } from '../progress/store';
 import { timeAgo } from '../progress/when';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
 import { ActionMenu } from './ActionMenu';
@@ -22,6 +22,10 @@ interface Props {
 }
 
 export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }: Props) {
+  // Read once on mount: a shelf that appears to have emptied itself overnight
+  // costs more trust than the new score can earn back.
+  const [rescored, setRescored] = useState(rescoredFromV1);
+
   const owned = useMemo(() => [...bundledPieces(), ...importedPieces()], [nonce]);
   const items = useMemo(
     () =>
@@ -52,6 +56,25 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
           Progress
         </button>
       </header>
+
+      {rescored && (
+        <div className="alert">
+          <p>
+            Scoring changed: a piece's score is now how much of it you can play up to speed, over
+            the whole piece. Old scores couldn't be converted, so pieces re-score from your next
+            play.
+          </p>
+          <button
+            className="ds-btn ds-btn--sm"
+            onClick={() => {
+              acknowledgeRescore();
+              setRescored(false);
+            }}
+          >
+            Got it
+          </button>
+        </div>
+      )}
 
       {items.length === 0 && (
         <section className="empty-shelf">
@@ -87,14 +110,14 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                   <span className="piece-main">
                     <strong>{piece.title}</strong>
                     <span className="piece-sub">
-                      {/* Distance and quality read as separate facts: the bar
-                          fills as the end is reached, which is not the same as
-                          playing it well, and one number cannot carry both. */}
+                      {/* One number now, because distance travelled was never
+                          worth reporting: in wait mode the score waits, so
+                          everyone reaches the end and it only measured patience. */}
                       {!item.stat ? (
                         'Not started'
                       ) : (
                         <>
-                          {item.stat.furthestNotes} of {item.stat.totalNotes} notes
+                          {Math.round(shelfProgress(item) * 100)}% of {item.stat.totalNotes} notes
                           {item.stat.lastFumbles > 0 && (
                             <span className="fumble-note">
                               {' · '}
@@ -149,8 +172,7 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
               <span className="piece-main">
                 <strong>{piece.title}</strong>
                 <span className="piece-sub">
-                  All {item.stat?.totalNotes} notes · best{' '}
-                  {Math.round((item.stat?.bestAccuracy ?? 0) * 100)}%
+                  All {item.stat?.totalNotes} notes · up to speed
                   {timeAgo(item.stat?.lastPlayed) && (
                     <span className="when">{` · ${timeAgo(item.stat?.lastPlayed)}`}</span>
                   )}

@@ -10,7 +10,8 @@
 // down and played it. Requiring the deliberate step for everything would mean
 // the thing you practised yesterday isn't there today.
 
-import { load, type PieceStat } from './store';
+import { load, scoreOf, type PieceStat } from './store';
+import { TEMPO_RUNGS } from './scoring';
 
 const KEY = 'piano-app.shelf.v1';
 
@@ -24,7 +25,7 @@ export interface ShelfEntry {
 
 export interface ShelfItem extends ShelfEntry {
   stat: PieceStat | undefined;
-  /** Played through at 90% or better at least once. */
+  /** Certified at the piece's written tempo — the top rung of the ladder. */
   learned: boolean;
 }
 
@@ -80,7 +81,7 @@ export function shelfItems(): ShelfItem[] {
 
   const items: ShelfItem[] = read().map((entry) => {
     const stat = progress.pieces[entry.pieceId];
-    return { ...entry, stat, learned: (stat?.completed ?? 0) > 0 };
+    return { ...entry, stat, learned: (stat?.rung ?? -1) >= TEMPO_RUNGS.length - 1 };
   });
 
   const rank = (i: ShelfItem) => (i.learned ? 2 : i.reason === 'practising' ? 0 : 1);
@@ -93,9 +94,10 @@ export function shelfItems(): ShelfItem[] {
   });
 }
 
-/** How far through a piece you've got, 0–1, for a progress bar. */
-export function shelfProgress(item: ShelfItem): number {
-  if (!item.stat?.totalNotes) return 0;
-  if (item.learned) return 1;
-  return Math.min(1, item.stat.furthestNotes / item.stat.totalNotes);
-}
+/**
+ * How much of a piece is actually yours, 0–1.
+ *
+ * Deliberately not "how far you got": in wait mode the score waits, so everyone
+ * reaches the end eventually and distance travelled only ever measured patience.
+ */
+export const shelfProgress = (item: ShelfItem): number => scoreOf(item.stat);

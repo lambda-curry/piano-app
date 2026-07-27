@@ -3,13 +3,23 @@ import { addToShelf, onShelf, removeFromShelf, shelfItems, shelfProgress } from 
 import { recordSession } from './store';
 import type { StepResult } from '../engine/matcher';
 
-const result = (expected: number[], outcome: StepResult['outcome'] = 'correct'): StepResult => ({
-  stepIndex: 0,
+const WRITTEN = 120;
+
+const result = (
+  expected: number[],
+  outcome: StepResult['outcome'] = 'correct',
+  stepIndex = 0,
+): StepResult => ({
+  stepIndex,
   outcome,
   expected,
   played: expected,
-  hesitationMs: 200,
+  hesitationMs: 60,
+  beats: 1,
 });
+
+/** A whole piece played cleanly and up to speed. */
+const cleanRun = (n: number) => Array.from({ length: n }, (_, i) => result([60 + i], 'correct', i));
 
 beforeEach(() => {
   const map = new Map<string, string>();
@@ -68,8 +78,8 @@ describe('the order things are read in', () => {
   it('settles learned pieces at the bottom', () => {
     addToShelf('learned-one', 'practising');
     addToShelf('underway', 'practising');
-    // A full clean run-through is what counts as learned.
-    recordSession('learned-one', [result([60]), result([62])], 2);
+    // Learned means certified at the written tempo — the top rung.
+    recordSession('learned-one', cleanRun(2), 2, WRITTEN);
 
     const order = shelfItems().map((i) => i.pieceId);
     expect(order[order.length - 1]).toBe('learned-one');
@@ -83,16 +93,16 @@ describe('progress shown on the shelf', () => {
     expect(shelfProgress(shelfItems()[0])).toBe(0);
   });
 
-  it('reflects how far through the piece you got', () => {
+  it('reflects how much of the piece is actually yours', () => {
     addToShelf('partial', 'practising');
-    recordSession('partial', [result([60]), result([62]), result([64])], 12);
+    recordSession('partial', cleanRun(3), 12, WRITTEN);
 
     expect(shelfProgress(shelfItems()[0])).toBeCloseTo(0.25);
   });
 
   it('is full once the piece is learned', () => {
     addToShelf('done', 'practising');
-    recordSession('done', [result([60]), result([62])], 2);
+    recordSession('done', cleanRun(2), 2, WRITTEN);
     expect(shelfProgress(shelfItems()[0])).toBe(1);
   });
 });

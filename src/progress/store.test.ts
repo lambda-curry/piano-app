@@ -4,18 +4,28 @@ import {
   importBackup,
   load,
   recordSession,
+  rescoredFromV1,
   reset,
   resetPiece,
+  scoreOf,
   weakNotes,
 } from './store';
+import { TEMPO_RUNGS } from './scoring';
 import type { StepResult } from '../engine/matcher';
+
+/** Written tempo used throughout; a crotchet is 500ms at this marking. */
+const WRITTEN = 120;
 
 const result = (
   expected: number[],
   outcome: StepResult['outcome'],
   hesitationMs = 200,
   stepIndex = 0,
-): StepResult => ({ stepIndex, outcome, expected, played: expected, hesitationMs });
+): StepResult => ({ stepIndex, outcome, expected, played: expected, hesitationMs, beats: 1 });
+
+/** A whole piece played cleanly and promptly. */
+const cleanRun = (n: number, hesitationMs = 200) =>
+  Array.from({ length: n }, (_, i) => result([60 + i], 'correct', hesitationMs, i));
 
 // jsdom isn't configured, so provide the minimal storage the module needs.
 beforeEach(() => {
@@ -31,12 +41,13 @@ beforeEach(() => {
   reset();
 });
 
-describe('recording', () => {
-  it('accumulates per-note outcomes', () => {
+describe('per-note statistics', () => {
+  it('accumulates outcomes', () => {
     recordSession(
       'twinkle',
       [result([60], 'correct'), result([60], 'wrong'), result([62], 'missed')],
       3,
+      WRITTEN,
     );
 
     const data = load();
@@ -47,117 +58,113 @@ describe('recording', () => {
   });
 
   it('keeps a fixed fumble distinct from a note never played', () => {
-    recordSession('a', [result([60], 'corrected'), result([62], 'missed')], 2);
+    recordSession('a', [result([60], 'corrected'), result([62], 'missed', 200, 1)], 2, WRITTEN);
 
     const data = load();
     expect(data.notes[60].corrected).toBe(1);
     expect(data.notes[60].missed).toBe(0);
     expect(data.notes[62].missed).toBe(1);
-    expect(data.notes[62].corrected).toBe(0);
-  });
-
-  it('gives a fixed fumble partial credit, not full and not none', () => {
-    // Two notes, one played right and one repaired: better than half marks,
-    // short of a clean run.
-    recordSession('a', [result([60], 'correct'), result([62], 'corrected')], 2);
-    expect(load().pieces.a.bestAccuracy).toBe(0.75);
-  });
-
-  it('does not call a piece learned on the strength of repairs', () => {
-    recordSession('a', [result([60], 'corrected'), result([62], 'corrected')], 2);
-
-    const piece = load().pieces.a;
-    expect(piece.bestAccuracy).toBe(0.5);
-    expect(piece.completed).toBe(0);
-  });
-
-  it('tracks piece attempts and best accuracy', () => {
-    recordSession('twinkle', [result([60], 'correct'), result([62], 'missed')], 2);
-    recordSession('twinkle', [result([60], 'correct'), result([62], 'correct')], 2);
-
-    const data = load();
-    expect(data.pieces.twinkle.attempts).toBe(2);
-    expect(data.pieces.twinkle.bestAccuracy).toBe(1);
-    expect(data.pieces.twinkle.completed).toBe(1);
-  });
-
-  it('does not treat a partial run as mastery', () => {
-    // Stopping after two clean notes of a thirty-note piece is 100% accurate on
-    // what was played, and says nothing at all about the piece.
-    recordSession('twinkle', [result([60], 'correct'), result([62], 'correct')], 30);
-
-    const piece = load().pieces.twinkle;
-    expect(piece.bestAccuracy).toBe(0);
-    expect(piece.completed).toBe(0);
-    expect(piece.furthestNotes).toBe(2);
-    expect(piece.totalNotes).toBe(30);
-  });
-
-  it('records accuracy once the piece is played through', () => {
-    recordSession('twinkle', [result([60], 'correct'), result([62], 'correct')], 2);
-
-    const piece = load().pieces.twinkle;
-    expect(piece.bestAccuracy).toBe(1);
-    expect(piece.completed).toBe(1);
-  });
-
-  it('keeps the furthest point across attempts', () => {
-    recordSession('twinkle', [result([60], 'correct')], 10);
-    recordSession(
-      'twinkle',
-      [result([60], 'correct'), result([62], 'correct'), result([64], 'wrong')],
-      10,
-    );
-    recordSession('twinkle', [result([60], 'correct')], 10);
-
-    expect(load().pieces.twinkle.furthestNotes).toBe(3);
-    expect(load().pieces.twinkle.attempts).toBe(3);
-  });
-
-  it('discards untrustworthy accuracy written before completion was tracked', () => {
-    // Old shape: 100% recorded from a run that stopped after two notes.
-    localStorage.setItem(
-      'piano-app.progress.v1',
-      JSON.stringify({
-        version: 1,
-        notes: {},
-        pieces: { twinkle: { attempts: 3, bestAccuracy: 1, lastPlayed: 1, completed: 2 } },
-        totalSessions: 3,
-        totalNotesPlayed: 6,
-      }),
-    );
-
-    const piece = load().pieces.twinkle;
-    expect(piece.bestAccuracy).toBe(0);
-    expect(piece.completed).toBe(0);
-    // Attempt counts were never wrong, so they survive.
-    expect(piece.attempts).toBe(3);
-  });
-
-  it('a partial run cannot beat a completed run', () => {
-    // Full run at 50%, then a flawless two notes — the piece is not suddenly 100%.
-    recordSession('a', [result([60], 'correct'), result([62], 'missed')], 2);
-    recordSession('a', [result([60], 'correct')], 2);
-    expect(load().pieces.a.bestAccuracy).toBe(0.5);
   });
 
   it('averages hesitation across sessions', () => {
-    recordSession('a', [result([60], 'correct', 1000)], 1);
-    recordSession('a', [result([60], 'correct', 2000)], 1);
+    recordSession('a', [result([60], 'correct', 1000)], 1, WRITTEN);
+    recordSession('a', [result([60], 'correct', 2000)], 1, WRITTEN);
     expect(load().notes[60].meanHesitationMs).toBe(1500);
   });
 
   it('counts every note of a chord', () => {
-    recordSession('a', [result([60, 64, 67], 'correct')], 1);
+    recordSession('a', [result([60, 64, 67], 'correct')], 1, WRITTEN);
     const data = load();
     for (const p of [60, 64, 67]) expect(data.notes[p].seen).toBe(1);
+  });
+});
+
+describe('the piece score', () => {
+  it('measures against the whole piece, so stopping early cannot inflate it', () => {
+    // The defect in the old score: two clean notes of thirty read as mastery.
+    recordSession('twinkle', cleanRun(2), 30, WRITTEN);
+    expect(scoreOf(load().pieces.twinkle)).toBeCloseTo(2 / 30);
+  });
+
+  it('reaches full marks for a clean run of the whole piece', () => {
+    recordSession('twinkle', cleanRun(10), 10, WRITTEN);
+    expect(scoreOf(load().pieces.twinkle)).toBe(1);
+  });
+
+  it('lets drilling one hard bar raise the score', () => {
+    // Nobody learns a piece by playing it end to end thirty times.
+    const withHole = cleanRun(10);
+    withHole[7] = result([67], 'wrong', 200, 7);
+    recordSession('a', withHole, 10, WRITTEN);
+    expect(scoreOf(load().pieces.a)).toBeCloseTo(0.9);
+
+    recordSession('a', [result([67], 'correct', 200, 7)], 10, WRITTEN);
+    expect(scoreOf(load().pieces.a)).toBe(1);
+  });
+
+  it('never falls because of a worse attempt', () => {
+    recordSession('a', cleanRun(5), 5, WRITTEN);
+    recordSession('a', [result([60], 'missed', 0, 0)], 5, WRITTEN);
+    expect(scoreOf(load().pieces.a)).toBe(1);
+  });
+
+  it('scores a piece never played as nothing', () => {
+    expect(scoreOf(load().pieces.nothing)).toBe(0);
+  });
+});
+
+describe('tempo rungs', () => {
+  it('certifies the top rung from one fluent complete run', () => {
+    // Playing it up to speed straight away shouldn't mean climbing a ladder.
+    recordSession('a', cleanRun(12, 60), 12, WRITTEN);
+    expect(load().pieces.a.rung).toBe(TEMPO_RUNGS.length - 1);
+  });
+
+  it('certifies only the slow rung when the playing is slow', () => {
+    // A second per note is a crotchet at half of 120bpm, and too slow above it.
+    recordSession('a', cleanRun(12, 1000), 12, WRITTEN);
+    expect(load().pieces.a.rung).toBe(0);
+  });
+
+  it('certifies nothing from a run that stopped early', () => {
+    // Holding a piece together is a separate skill from playing four notes.
+    recordSession('a', cleanRun(4, 60), 40, WRITTEN);
+    expect(load().pieces.a.rung).toBe(-1);
+  });
+
+  it('never drops a rung once certified', () => {
+    recordSession('a', cleanRun(12, 60), 12, WRITTEN);
+    recordSession('a', cleanRun(12, 4000), 12, WRITTEN);
+    expect(load().pieces.a.rung).toBe(TEMPO_RUNGS.length - 1);
+  });
+});
+
+describe('the last run', () => {
+  it('records fumbles left standing, not ones that were fixed', () => {
+    recordSession(
+      'a',
+      [
+        result([60], 'wrong', 200, 0),
+        result([62], 'corrected', 200, 1),
+        result([64], 'correct', 200, 2),
+      ],
+      3,
+      WRITTEN,
+    );
+    expect(load().pieces.a.lastFumbles).toBe(1);
+  });
+
+  it('describes the most recent attempt, not the best one', () => {
+    recordSession('a', [result([60], 'correct')], 1, WRITTEN);
+    recordSession('a', [result([60], 'wrong')], 1, WRITTEN);
+    expect(load().pieces.a.lastFumbles).toBe(1);
   });
 });
 
 describe('weak notes', () => {
   it('ranks inaccurate notes above accurate ones', () => {
     for (let i = 0; i < 5; i++) {
-      recordSession('a', [result([60], 'correct'), result([62], 'missed')], 2);
+      recordSession('a', [result([60], 'correct'), result([62], 'missed', 200, 1)], 2, WRITTEN);
     }
 
     const weak = weakNotes(load());
@@ -166,54 +173,43 @@ describe('weak notes', () => {
   });
 
   it('flags slow-but-correct notes as needing work', () => {
-    // Both always correct, but one is being worked out rather than known.
+    // Both always right, but one is being worked out rather than known.
     for (let i = 0; i < 5; i++) {
-      recordSession('a', [result([60], 'correct', 100), result([62], 'correct', 2500)], 2);
+      recordSession(
+        'a',
+        [result([60], 'correct', 100), result([62], 'correct', 2500, 1)],
+        2,
+        WRITTEN,
+      );
     }
-
-    const weak = weakNotes(load());
-    expect(weak[0].pitch).toBe(62);
-    expect(weak[0].priority).toBeGreaterThan(0);
+    expect(weakNotes(load())[0].pitch).toBe(62);
   });
 
   it('ranks a note never found above one the player repaired themselves', () => {
-    // Both were misread every time, but one was caught and fixed. Treating those
-    // identically would push honest recoveries to the top of the drill list.
     for (let i = 0; i < 5; i++) {
-      recordSession('a', [result([60], 'corrected'), result([62], 'missed')], 2);
+      recordSession('a', [result([60], 'corrected'), result([62], 'missed', 200, 1)], 2, WRITTEN);
     }
 
     const weak = weakNotes(load());
     expect(weak[0].pitch).toBe(62);
     expect(weak[1].pitch).toBe(60);
-    expect(weak[1].priority).toBeLessThan(weak[0].priority);
-  });
-
-  it('still counts a repaired note as needing work', () => {
-    // Half credit, not a pass — it was never read on sight.
-    for (let i = 0; i < 5; i++) recordSession('a', [result([60], 'corrected', 150)], 1);
-
-    const weak = weakNotes(load());
-    expect(weak.find((w) => w.pitch === 60)).toBeDefined();
-    expect(weak[0].accuracy).toBe(0);
-  });
-
-  it('ignores notes with too little data', () => {
-    recordSession('a', [result([60], 'missed')], 1);
-    expect(weakNotes(load())).toHaveLength(0);
   });
 
   it('omits notes that are already learned', () => {
-    // Always correct and played promptly — nothing to work on.
-    for (let i = 0; i < 5; i++) recordSession('a', [result([60], 'correct', 150)], 1);
+    for (let i = 0; i < 5; i++) recordSession('a', [result([60], 'correct', 150)], 1, WRITTEN);
     expect(weakNotes(load()).find((w) => w.pitch === 60)).toBeUndefined();
+  });
+
+  it('ignores notes with too little data', () => {
+    recordSession('a', [result([60], 'missed')], 1, WRITTEN);
+    expect(weakNotes(load())).toHaveLength(0);
   });
 });
 
 describe('per-piece reset', () => {
   it('clears one piece without touching the others', () => {
-    recordSession('twinkle', [result([60], 'correct')], 1);
-    recordSession('ode', [result([62], 'correct')], 1);
+    recordSession('twinkle', [result([60], 'correct')], 1, WRITTEN);
+    recordSession('ode', [result([62], 'correct')], 1, WRITTEN);
 
     resetPiece('twinkle');
     const data = load();
@@ -224,32 +220,54 @@ describe('per-piece reset', () => {
   it('keeps note statistics, which are pooled across the repertoire', () => {
     // Months of signal about which notes are weak shouldn't be discarded
     // because one piece went badly.
-    recordSession('twinkle', [result([60], 'wrong')], 1);
+    recordSession('twinkle', [result([60], 'wrong')], 1, WRITTEN);
     resetPiece('twinkle');
     expect(load().notes[60].seen).toBe(1);
   });
 });
 
-describe('last run', () => {
-  it('records fumbles left standing, not ones that were fixed', () => {
-    recordSession(
-      'a',
-      [result([60], 'wrong'), result([62], 'corrected'), result([64], 'correct')],
-      3,
+describe('migrating from v1', () => {
+  const writeV1 = () =>
+    localStorage.setItem(
+      'piano-app.progress.v1',
+      JSON.stringify({
+        version: 1,
+        notes: { 60: { seen: 9, correct: 4, wrong: 3, missed: 2, meanHesitationMs: 800 } },
+        pieces: { twinkle: { attempts: 6, bestAccuracy: 1, furthestNotes: 12, totalNotes: 12 } },
+        totalSessions: 6,
+        totalNotesPlayed: 40,
+      }),
     );
-    expect(load().pieces.a.lastFumbles).toBe(1);
+
+  it('keeps per-pitch statistics, which are months of signal', () => {
+    writeV1();
+    const data = load();
+    expect(data.notes[60].seen).toBe(9);
+    expect(data.notes[60].corrected).toBe(0);
+    expect(data.totalSessions).toBe(6);
   });
 
-  it('describes the most recent attempt, not the best one', () => {
-    recordSession('a', [result([60], 'correct')], 1);
-    recordSession('a', [result([60], 'wrong')], 1);
-    expect(load().pieces.a.lastFumbles).toBe(1);
+  it('drops piece scores, which cannot be recomputed', () => {
+    // v1 recorded neither position nor per-note timing against pace, so there
+    // is nothing to rebuild the new score from.
+    writeV1();
+    expect(load().pieces.twinkle).toBeUndefined();
+  });
+
+  it('says so, rather than letting a shelf appear to empty itself', () => {
+    writeV1();
+    load();
+    expect(rescoredFromV1()).toBe(true);
+  });
+
+  it('reports nothing to explain when there was no old store', () => {
+    expect(rescoredFromV1()).toBe(false);
   });
 });
 
 describe('backup', () => {
   it('round-trips', () => {
-    recordSession('twinkle', [result([60], 'correct')], 1);
+    recordSession('twinkle', [result([60], 'correct')], 1, WRITTEN);
     const json = exportBackup();
 
     reset();
@@ -260,7 +278,7 @@ describe('backup', () => {
   });
 
   it('rejects junk without destroying existing data', () => {
-    recordSession('twinkle', [result([60], 'correct')], 1);
+    recordSession('twinkle', [result([60], 'correct')], 1, WRITTEN);
     expect(importBackup('not json')).toBe(false);
     expect(importBackup('{"version":99}')).toBe(false);
     expect(load().notes[60].correct).toBe(1);

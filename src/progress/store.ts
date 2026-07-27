@@ -10,19 +10,19 @@
 // migrate.
 
 import type { StepResult } from '../engine/matcher';
+import {
+  achievedRung,
+  CORRECTION_CREDIT,
+  mergeBest,
+  nextRung,
+  pieceScore,
+  TEMPO_RUNGS,
+} from './scoring';
 
-const KEY = 'piano-app.progress.v1';
+const KEY = 'piano-app.progress.v2';
 
-/**
- * What a fumble you went back and fixed is worth, against playing it right away.
- *
- * Not zero: catching a mistake and repairing it is a real skill, and the score
- * shouldn't treat it the same as leaving the note wrong. Not one either — you
- * didn't know it on sight, which is the thing being learned. Half is a judgement
- * rather than a measurement, but it keeps "how well did that go" and "which notes
- * need work" answering the same way.
- */
-const CORRECTION_CREDIT = 0.5;
+/** The v1 key, kept only so the migration can find and retire it. */
+const KEY_V1 = 'piano-app.progress.v1';
 
 export interface NoteStat {
   /** Times this pitch was asked for. */
@@ -39,21 +39,24 @@ export interface NoteStat {
 
 export interface PieceStat {
   attempts: number;
-  /**
-   * Best accuracy over *complete* run-throughs only.
-   *
-   * Accuracy is correct-over-attempted, so stopping after two clean notes scores
-   * 100% — and recording that would permanently claim the piece was mastered on
-   * the strength of two notes. A partial run says nothing about the piece as a
-   * whole, so it does not touch this.
-   */
-  bestAccuracy: number;
   lastPlayed: number;
-  /** Complete run-throughs at 90% or better. */
-  completed: number;
-  /** Most notes reached in a single attempt — the honest measure of progress. */
-  furthestNotes: number;
-  /** Notes in the piece, so `furthestNotes` can be read as a fraction. */
+  /**
+   * Best credit earned at each position in the piece, 0–1.
+   *
+   * Per-position rather than a single figure because people learn a piece by
+   * drilling the four bars that keep collapsing, not by playing it end to end
+   * thirty times — and that work should show up in the score.
+   */
+  stepBest: number[];
+  /**
+   * Highest tempo rung ever certified, indexing TEMPO_RUNGS. -1 for none.
+   *
+   * Measured rather than unlocked: every complete run is scored against all four
+   * tempos, so playing a piece up to speed on the first attempt certifies the top
+   * rung immediately rather than requiring a ladder to be climbed.
+   */
+  rung: number;
+  /** Notes in the piece — the denominator, so stopping early cannot inflate. */
   totalNotes: number;
   /**
    * Fumbles left standing in the most recent attempt.
@@ -67,7 +70,7 @@ export interface PieceStat {
 }
 
 export interface ProgressData {
-  version: 1;
+  version: 2;
   notes: Record<number, NoteStat>;
   pieces: Record<string, PieceStat>;
   totalSessions: number;
@@ -75,7 +78,7 @@ export interface ProgressData {
 }
 
 const empty = (): ProgressData => ({
-  version: 1,
+  version: 2,
   notes: {},
   pieces: {},
   totalSessions: 0,
@@ -91,35 +94,69 @@ const blankNote = (): NoteStat => ({
   meanHesitationMs: 0,
 });
 
+/**
+ * True when a v1 store was carried over and its piece scores were dropped.
+ *
+ * The app should say so rather than let months of practice appear to vanish
+ * overnight — silently blanking someone's shelf is how you lose their trust in
+ * the number you just replaced it with.
+ */
+export function rescoredFromV1(): boolean {
+  try {
+    return localStorage.getItem(RESCORED) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const RESCORED = 'piano-app.rescored.v2';
+
+/** Stop explaining the rescore once it has been read. */
+export function acknowledgeRescore(): void {
+  try {
+    localStorage.removeItem(RESCORED);
+  } catch {
+    // Nothing to do; the notice simply shows again next time.
+  }
+}
+
+/**
+ * Bring a v1 store forward.
+ *
+ * Per-pitch statistics survive: they are pooled across the whole repertoire and
+ * represent months of signal about someone's reading, which is the one thing
+ * here genuinely painful to lose.
+ *
+ * Piece scores do not, and cannot. The new score needs each note's hesitation
+ * measured against the pace it is written at, and v1 recorded neither position
+ * nor per-note timing — so there is nothing to recompute from. Every piece
+ * rescores from its next play.
+ */
+function migrateV1(): ProgressData | null {
+  const raw = localStorage.getItem(KEY_V1);
+  if (!raw) return null;
+
+  const old = JSON.parse(raw) as { notes?: Record<number, NoteStat>; totalSessions?: number };
+  const data = empty();
+  data.notes = old.notes ?? {};
+  data.totalSessions = old.totalSessions ?? 0;
+
+  for (const note of Object.values(data.notes)) note.corrected ??= 0;
+
+  save(data);
+  localStorage.setItem(RESCORED, '1');
+  localStorage.removeItem(KEY_V1);
+  return data;
+}
+
 export function load(): ProgressData {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return empty();
+    if (!raw) return migrateV1() ?? empty();
+
     const parsed = JSON.parse(raw) as ProgressData;
-    if (parsed.version !== 1) return empty();
-    const data = { ...empty(), ...parsed };
-
-    // Stats written before completion was tracked treated any stopping point as
-    // a finished run, so a two-note session could record 100%. Those figures
-    // can't be trusted and can't be reconstructed, so clear them while keeping
-    // the attempt counts, which were always correct.
-    for (const piece of Object.values(data.pieces)) {
-      if (piece.totalNotes === undefined) {
-        piece.bestAccuracy = 0;
-        piece.completed = 0;
-        piece.furthestNotes = 0;
-        piece.totalNotes = 0;
-      }
-    }
-
-    // Corrections used to be counted as misses. Those notes can't be told apart
-    // now, so the old totals stay where they are and simply read as pessimistic;
-    // the field just needs to exist before anything increments it.
-    for (const note of Object.values(data.notes)) {
-      note.corrected ??= 0;
-    }
-
-    return data;
+    if (parsed.version !== 2) return empty();
+    return { ...empty(), ...parsed };
   } catch {
     // Corrupt storage shouldn't brick practice; start fresh rather than throw.
     return empty();
@@ -144,6 +181,7 @@ export function recordSession(
   pieceId: string,
   results: StepResult[],
   totalNotes: number,
+  writtenTempo: number,
 ): ProgressData {
   const data = load();
 
@@ -162,17 +200,13 @@ export function recordSession(
   }
 
   const graded = results.length;
-  const correct = results.filter((r) => r.outcome === 'correct').length;
-  const corrected = results.filter((r) => r.outcome === 'corrected').length;
-  const accuracy = graded ? (correct + corrected * CORRECTION_CREDIT) / graded : 0;
   const reachedEnd = totalNotes > 0 && graded >= totalNotes;
 
   const piece = (data.pieces[pieceId] ??= {
     attempts: 0,
-    bestAccuracy: 0,
     lastPlayed: 0,
-    completed: 0,
-    furthestNotes: 0,
+    stepBest: [],
+    rung: -1,
     totalNotes,
     lastFumbles: 0,
   });
@@ -181,12 +215,17 @@ export function recordSession(
   piece.lastFumbles = results.filter((r) => r.outcome === 'wrong').length;
   piece.lastPlayed = Date.now();
   piece.totalNotes = totalNotes || piece.totalNotes;
-  piece.furthestNotes = Math.max(piece.furthestNotes, graded);
 
-  // Accuracy and completion are only meaningful for a full run-through.
+  // Credit banks at the tempo being worked toward, not the written one. Judging
+  // a beginner's first pass against the printed marking would score every
+  // attempt at nothing, which is a true number that teaches nobody anything.
+  const banking = writtenTempo * TEMPO_RUNGS[nextRung(piece.rung)];
+  piece.stepBest = mergeBest(piece.stepBest, results, banking);
+
+  // A rung needs the piece held together end to end. That is the one place
+  // continuity can live once wait mode removes time pressure everywhere else.
   if (reachedEnd) {
-    piece.bestAccuracy = Math.max(piece.bestAccuracy, accuracy);
-    if (accuracy >= 0.9) piece.completed++;
+    piece.rung = Math.max(piece.rung, achievedRung(results, writtenTempo, piece.totalNotes));
   }
 
   data.totalSessions++;
@@ -195,6 +234,10 @@ export function recordSession(
   save(data);
   return data;
 }
+
+/** How much of a piece is actually yours, 0–1. */
+export const scoreOf = (piece: PieceStat | undefined): number =>
+  piece ? pieceScore(piece.stepBest, piece.totalNotes) : 0;
 
 export interface WeakNote {
   pitch: number;
@@ -255,7 +298,7 @@ export function exportBackup(): string {
 export function importBackup(json: string): boolean {
   try {
     const parsed = JSON.parse(json) as ProgressData;
-    if (parsed.version !== 1 || typeof parsed.notes !== 'object') return false;
+    if (parsed.version !== 2 || typeof parsed.notes !== 'object') return false;
     save(parsed);
     return true;
   } catch {
