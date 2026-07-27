@@ -3,6 +3,7 @@ import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piec
 import { removeImported } from '../score/importer';
 import { load } from '../progress/store';
 import { addToShelf, onShelf, removeFromShelf } from '../progress/shelf';
+import { ActionMenu } from './ActionMenu';
 
 interface Props {
   onPick: (piece: PlayablePiece) => void;
@@ -73,16 +74,27 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
               </button>
               {/* Shelving without playing: the "want to get to this" half of
                   what the shelf is for. */}
-              <button
-                className={shelved ? 'remove on-shelf' : 'remove'}
-                aria-label={shelved ? `Take ${p.title} off the shelf` : `Add ${p.title} to the shelf`}
-                onClick={() => {
-                  shelved ? removeFromShelf(p.id) : addToShelf(p.id, 'wanted');
-                  onChanged();
-                }}
-              >
-                {shelved ? '★' : '☆'}
-              </button>
+              <ActionMenu
+                label={p.title}
+                actions={[
+                  shelved
+                    ? {
+                        label: 'Take off shelf',
+                        destructive: true,
+                        onSelect: () => {
+                          removeFromShelf(p.id);
+                          onChanged();
+                        },
+                      }
+                    : {
+                        label: 'Add to shelf',
+                        onSelect: () => {
+                          addToShelf(p.id, 'wanted');
+                          onChanged();
+                        },
+                      },
+                ]}
+              />
               </div>
             );
           })}
@@ -105,16 +117,35 @@ export function LibraryScreen({ onPick, onImport, onBrowse, onShelfView, onChang
                 <span className="chev">›</span>
               </span>
             </button>
-            <button
-              className="remove"
-              aria-label={`Remove ${p.title}`}
-              onClick={() => {
-                removeImported(p.id);
-                onChanged();
-              }}
-            >
-              ×
-            </button>
+            <ActionMenu
+              label={p.title}
+              actions={[
+                onShelf(p.id)
+                  ? {
+                      label: 'Take off shelf',
+                      onSelect: () => {
+                        removeFromShelf(p.id);
+                        onChanged();
+                      },
+                    }
+                  : {
+                      label: 'Add to shelf',
+                      onSelect: () => {
+                        addToShelf(p.id, 'wanted');
+                        onChanged();
+                      },
+                    },
+                {
+                  label: 'Delete from library',
+                  destructive: true,
+                  onSelect: () => {
+                    removeImported(p.id);
+                    removeFromShelf(p.id);
+                    onChanged();
+                  },
+                },
+              ]}
+            />
           </div>
         ))}
         <div className="row-2">

@@ -896,16 +896,6 @@ button {
   flex: 1;
 }
 
-.remove {
-  width: 44px;
-  margin-bottom: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1;
-}
-
 .add-music {
   width: 100%;
   border-style: dashed;
@@ -980,13 +970,78 @@ button {
   transition: width 300ms ease-out;
 }
 
-.on-shelf {
-  color: var(--accent) !important;
-  border-color: rgba(75, 159, 255, 0.4) !important;
-}
-
 .empty-shelf {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* ---------- action menu ----------
+   Rows exist to be tapped and played. Everything else is rare or destructive,
+   so the trigger recedes until it is wanted. */
+
+.menu {
+  position: relative;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.menu-trigger {
+  width: 40px;
+  /* Matches the row it sits beside, so the tap target is full height without
+     the control itself drawing a box around nothing. */
+  height: 100%;
+  min-height: 44px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  transition:
+    color 120ms,
+    background 120ms;
+}
+
+.menu-trigger:hover,
+.menu-trigger.open {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.menu-items {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #1b212b;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-item {
+  text-align: left;
+  padding: 11px 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.menu-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.menu-item.destructive {
+  color: var(--bad);
+}
+
+/* The row is the positioning context for its own menu, and must not clip it. */
+.piece-row {
+  position: relative;
 }

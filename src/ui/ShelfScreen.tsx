@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import { removeFromShelf, shelfItems, shelfProgress } from '../progress/shelf';
 import { bundledPieces, importedPieces, type PlayablePiece } from '../score/piece';
+import { ActionMenu } from './ActionMenu';
 
 interface Props {
   onPick: (piece: PlayablePiece) => void;
@@ -93,16 +94,19 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged, nonce }:
                     <span className="chev">›</span>
                   </span>
                 </button>
-                <button
-                  className="remove"
-                  aria-label={`Take ${piece.title} off the shelf`}
-                  onClick={() => {
-                    removeFromShelf(piece.id);
-                    onChanged();
-                  }}
-                >
-                  ×
-                </button>
+                <ActionMenu
+                  label={piece.title}
+                  actions={[
+                    {
+                      label: 'Take off shelf',
+                      destructive: true,
+                      onSelect: () => {
+                        removeFromShelf(piece.id);
+                        onChanged();
+                      },
+                    },
+                  ]}
+                />
               </div>
             );
           })}
