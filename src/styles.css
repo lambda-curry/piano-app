@@ -37,7 +37,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-title);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: var(--leading-normal);
   overscroll-behavior: none;
 }
@@ -66,7 +66,7 @@ button {
 }
 
 .hero h1 {
-  font-size: 26px;
+  font-size: var(--text-2xl);
   margin: 0;
   letter-spacing: -0.02em;
 }
@@ -108,7 +108,7 @@ button {
 .piece-sub {
   font-family: var(--font-label);
   letter-spacing: var(--tracking-wide);
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -119,11 +119,11 @@ button {
   gap: 10px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .chev {
-  font-size: 20px;
+  font-size: var(--text-lg);
   color: var(--line);
 }
 
@@ -134,7 +134,7 @@ button {
 
 .lib-footer a {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-decoration: none;
 }
 
@@ -160,7 +160,7 @@ button {
 .bar-title span {
   font-family: var(--font-label);
   letter-spacing: var(--tracking-wide);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -172,7 +172,7 @@ button {
 .counter {
   font-family: var(--font-label);
   letter-spacing: var(--tracking-wide);
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -202,6 +202,7 @@ button {
 }
 
 .primary {
+  font-size: var(--text-md);
   background: var(--legacy-accent);
   color: var(--accent-ink);
   font-weight: 600;
@@ -227,7 +228,7 @@ button {
 .hint {
   font-family: var(--font-label);
   letter-spacing: var(--tracking-wide);
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
   margin: 0 0 12px;
 }
@@ -239,7 +240,7 @@ button {
   background: color-mix(in srgb, var(--mark-fumbled) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--mark-fumbled) 40%, transparent);
   color: var(--bad);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 /* ---------- practice ---------- */
@@ -304,7 +305,7 @@ button {
 }
 
 .hud-names {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 700;
   color: var(--paper-ink);
   font-variant-numeric: tabular-nums;
@@ -315,7 +316,7 @@ button {
   bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--paper-ink-muted);
   pointer-events: none;
   letter-spacing: 0.04em;
@@ -353,7 +354,7 @@ button {
   min-height: 42px;
   padding: 8px 13px;
   border-radius: 9px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--text);
   background: rgba(255, 255, 255, 0.07);
 }
@@ -406,7 +407,7 @@ button {
   flex: 1;
   min-height: 44px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -425,7 +426,7 @@ button {
 .setup-row .ghost.small {
   flex: 1;
   min-height: 44px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   padding: 8px 12px;
 }
 
@@ -439,7 +440,7 @@ button {
   min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--text);
 }
 
@@ -457,7 +458,7 @@ button {
   min-height: 40px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -581,7 +582,7 @@ button {
   padding: 12px 8px;
   min-height: 48px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .chip.on {
@@ -599,21 +600,21 @@ button {
 
 .expect {
   flex: 1;
-  font-size: 24px;
+  font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
 }
 
 .heard {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
   margin-bottom: 12px;
   font-variant-numeric: tabular-nums;
@@ -651,7 +652,7 @@ button {
 }
 
 .big {
-  font-size: 34px;
+  font-size: var(--text-3xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -670,7 +671,7 @@ button {
 }
 
 .progress h2 {
-  font-size: 12px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -732,7 +733,7 @@ button {
 
 .weak-pct,
 .weak-hes {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   width: 42px;
@@ -775,14 +776,14 @@ button {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--text-sm);
     margin-bottom: 2px;
   }
 
   .rail-head .ghost {
     min-height: 36px;
     padding: 6px 10px;
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--legacy-accent);
     border: none;
   }
@@ -805,7 +806,7 @@ button {
 
 .disclosure {
   align-self: flex-start;
-  font-size: 12px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
@@ -814,7 +815,7 @@ button {
 }
 
 .hud-rec {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--mark-worked);
   font-variant-numeric: tabular-nums;
   max-width: 190px;
@@ -826,7 +827,7 @@ button {
 .tally {
   display: flex;
   gap: 14px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -854,7 +855,7 @@ button {
 }
 
 .import h2 {
-  font-size: 12px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -865,12 +866,12 @@ button {
   background: var(--room-sunken);
   padding: 1px 5px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .or {
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin: 14px 0 8px;
 }
@@ -884,7 +885,7 @@ button {
   background: var(--room-sunken);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .found {
@@ -900,7 +901,7 @@ button {
 .warnings {
   margin: 0;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
   display: flex;
   flex-direction: column;
@@ -931,7 +932,7 @@ button {
 
 .caveats {
   margin: 0 0 10px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--muted);
   line-height: 1.45;
 }
@@ -952,7 +953,7 @@ button {
 }
 
 .blurb {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin-top: 3px;
   line-height: 1.4;
@@ -961,7 +962,7 @@ button {
 .catalogue-item .ghost.small {
   min-width: 72px;
   min-height: 40px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   padding: 8px 12px;
 }
 
@@ -1021,7 +1022,7 @@ button {
   min-height: 44px;
   border-radius: var(--legacy-radius);
   color: var(--muted);
-  font-size: 18px;
+  font-size: var(--text-lg);
   line-height: 1;
   letter-spacing: 0.05em;
   transition:
@@ -1056,7 +1057,7 @@ button {
   padding: 11px 12px;
   min-height: 44px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--text);
 }
 

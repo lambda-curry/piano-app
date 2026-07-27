@@ -383,7 +383,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const reachedEnd = totalNotes > 0 && results.length >= totalNotes;
 
   return (
-    <div className={`practice ${playing ? 'is-playing' : ''}`}>
+    // Propped on a music desk at ~70cm rather than held at ~35cm, so everything
+    // here needs roughly twice the size to subtend the same angle at the eye.
+    <div data-distance="propped" className={`practice ${playing ? 'is-playing' : ''}`}>
       {/* Full-bleed music. During play the chrome floats above it, so revealing
           controls never reflows the score. */}
       <div className="stage" onPointerDown={playing ? revealChrome : undefined}>
