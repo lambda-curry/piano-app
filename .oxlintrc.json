@@ -21,6 +21,8 @@
     "unicorn/no-array-sort": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/require-post-message-target-origin": "off",
-    "oxc/no-map-spread": "off"
+    "oxc/no-map-spread": "off",
+
+    "typescript/no-unsafe-type-assertion": "off"
   }
 }

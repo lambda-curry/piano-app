@@ -16,13 +16,14 @@
     "lint:fix": "oxlint --fix",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm format:check && pnpm lint:types && pnpm typecheck && pnpm test",
     "test": "vitest run",
     "test:watch": "vitest",
     "cert": "mkdir -p .certs && tailscale cert --cert-file .certs/cert.pem --key-file .certs/key.pem \"$PIANO_DEV_HOST\"",
     "replay": "vite-node scripts/replay.ts",
     "serve": "PREVIEW_HTTP=1 vite preview --port 5274 --host",
-    "build:catalogue": "vite-node scripts/build-catalogue.ts"
+    "build:catalogue": "vite-node scripts/build-catalogue.ts",
+    "lint:types": "oxlint --type-aware"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
@@ -43,6 +44,7 @@
     "happy-dom": "^20.11.1",
     "oxfmt": "^0.60.0",
     "oxlint": "^1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
     "typescript": "^7.0.2",
     "vite": "^8.1.5",
     "vite-node": "^6.0.0",

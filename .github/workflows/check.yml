@@ -1,0 +1,29 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # The TensorFlow packages pull native build scripts that pnpm blocks by
+      # default and that nothing here needs at check time.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - run: pnpm check
+
+      # Catches the things a typecheck can't: the catalogue compiling, and every
+      # authored piece still passing its per-measure tick validation.
+      - run: pnpm build
