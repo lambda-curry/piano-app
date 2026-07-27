@@ -36,6 +36,40 @@ const textOf = (doc: Document, selector: string): string =>
  * which need different handling — a malformed file can't be imported at all,
  * whereas an unsupported feature is merely a limitation.
  */
+/**
+ * Is this one piano grand staff that a converter split into two parts?
+ *
+ * MIDI and Humdrum have no way to say "one instrument, two staves", so every
+ * converted piano score arrives as an upper part and a lower part. Read as two
+ * instruments, the left hand is silently graded as a second player.
+ *
+ * Deliberately strict, because the failure is quiet: two parts of one staff
+ * each, both plausibly a piano, with the upper in a treble clef and the lower in
+ * a bass one. A violin-and-piano sonata, a song, or a duet for two players all
+ * fail at least one of those and are left alone.
+ */
+function isSplitGrandStaff(doc: Document): boolean {
+  const parts = [...doc.querySelectorAll('part-list > score-part')];
+  if (parts.length !== 2) return false;
+
+  // A name a piano part plausibly has. Converters emit "upper"/"lower", or the
+  // instrument, or nothing at all; anything that names another instrument is out.
+  const pianoish = (name: string) =>
+    !name.trim() || /piano|klavier|pf\b|upper|lower|right|left|musicxml part/i.test(name);
+
+  const named = parts.map((p) => p.querySelector('part-name')?.textContent ?? '');
+  if (!named.every(pianoish)) return false;
+
+  const bodies = [...doc.querySelectorAll('score-partwise > part')];
+  if (bodies.length !== 2) return false;
+  // One staff each — a real two-player piano duet gives each player a grand staff.
+  if (bodies.some((b) => Number(b.querySelector('attributes > staves')?.textContent ?? '1') > 1))
+    return false;
+
+  const clefOf = (part: Element) => part.querySelector('clef > sign')?.textContent ?? '';
+  return clefOf(bodies[0]) === 'G' && clefOf(bodies[1]) === 'F';
+}
+
 export function analyseScore(doc: Document): ScoreFacts {
   const warnings: ScoreWarning[] = [];
 
@@ -58,9 +92,8 @@ export function analyseScore(doc: Document): ScoreFacts {
     });
   }
 
-  // More than two staves means it isn't a piano part in the shape we handle.
   const staves = Number(textOf(doc, 'attributes > staves') || '1');
-  if (parts > 1) {
+  if (parts > 1 && !isSplitGrandStaff(doc)) {
     warnings.push({
       feature: `${parts} instrument parts`,
       effect: 'only the first is followed',

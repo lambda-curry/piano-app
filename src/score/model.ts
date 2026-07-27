@@ -56,9 +56,34 @@ export function verifyPitchMapping(osmd: OpenSheetMusicDisplay): boolean {
   return true;
 }
 
+/**
+ * Was one piano grand staff split into two parts by a converter?
+ *
+ * MIDI and Humdrum cannot express "one instrument, two staves", so every
+ * converted piano score arrives as an upper part and a lower part. Read as two
+ * instruments, the whole left hand is graded as the right one — measured on a
+ * converted Clementi, all 330 notes came back as right, bass included.
+ *
+ * Strict on purpose. A violin-and-piano sonata is also two parts, and treating
+ * its violin line as somebody's left hand would be worse than not trying.
+ */
+function splitGrandStaff(osmd: OpenSheetMusicDisplay): boolean {
+  const instruments = osmd.Sheet?.Instruments ?? [];
+  if (instruments.length !== 2) return false;
+  // A real two-player duet gives each player a grand staff of their own.
+  if (instruments.some((i) => (i.Staves?.length ?? 1) !== 1)) return false;
+
+  return instruments.every((i) => {
+    const name = i.Name ?? '';
+    return !name.trim() || /piano|klavier|pf\b|upper|lower|right|left|musicxml part/i.test(name);
+  });
+}
+
 export function buildTimeline(osmd: OpenSheetMusicDisplay, tempo: number): ScoreTimeline {
   const cursor = osmd.cursor;
   cursor.reset();
+
+  const grandStaff = splitGrandStaff(osmd);
 
   const steps: ScoreStep[] = [];
   const expectedPitches = new Set<number>();
@@ -76,8 +101,12 @@ export function buildTimeline(osmd: OpenSheetMusicDisplay, tempo: number): Score
       if (voiced.some((v) => v.midi === midi)) continue;
 
       // Staff 1 is the treble stave in a two-stave piano part.
-      const staffId = note.ParentStaff?.Id ?? note.ParentStaffEntry?.ParentStaff?.Id ?? 1;
-      voiced.push({ midi, hand: staffId <= 1 ? 'right' : 'left' });
+      const staff = note.ParentStaff ?? note.ParentStaffEntry?.ParentStaff;
+      // `idInMusicSheet` counts staves across the whole score; `Id` counts them
+      // within a part, so it reads 1 for both staves of a split grand staff.
+      // Which number means "the left hand" therefore depends on the shape.
+      const staffIndex = grandStaff ? (staff?.idInMusicSheet ?? 0) : (staff?.Id ?? 1) - 1;
+      voiced.push({ midi, hand: staffIndex <= 0 ? 'right' : 'left' });
       expectedPitches.add(midi);
     }
 
