@@ -64,6 +64,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const cursorStyle = useSetting('cursor');
   const hand = useSetting('hand');
   const showKeyboard = useSetting('keyboard');
+  const bigKeyboard = useSetting('keyboardLarge');
 
   // Everything from the microphone to a graded result. The screen decides what
   // to practise; the session decides what happened.
@@ -241,27 +242,26 @@ export function PracticeScreen({ piece, onExit }: Props) {
             </div>
 
             {!chromeUp && (
-              <div
-                className={cx(
-                  'pointer-events-none absolute left-1/2 -translate-x-1/2',
-                  'font-label text-2xs tracking-wide text-paper-ink-muted',
-                  // Clears the keyboard when it's drawn, rather than reading
-                  // through the middle of it.
-                  showKeyboard && range ? 'bottom-26' : 'bottom-2.5',
-                )}
-              >
+              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 font-label text-2xs tracking-wide text-paper-ink-muted">
                 tap for controls
               </div>
             )}
           </>
         )}
 
-        {/* Under the music, not beside it: the answer to "which key" belongs
-            next to the note that asked the question. Hidden while setting up,
+        {/* Above the music rather than below it: a scrolling staff sits in the
+            middle of the stage and leaves the top empty, which is both the free
+            space and the place a glance goes first. Hidden while setting up,
             where there is no current note for it to point at. */}
         {showKeyboard && range && phase !== 'setup' && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-            <Keyboard range={range} expected={expected} fresh={freshNotes} />
+          <div className="absolute inset-x-0 top-2 flex justify-center">
+            <Keyboard
+              range={range}
+              expected={expected}
+              fresh={freshNotes}
+              large={bigKeyboard}
+              onClick={() => setSetting('keyboardLarge', !bigKeyboard)}
+            />
           </div>
         )}
 
@@ -340,6 +340,19 @@ export function PracticeScreen({ piece, onExit }: Props) {
             />
           </div>
 
+          {/* A mode, chosen before playing — not a display preference. Someone
+              who needs to be shown the keys decides that up front. */}
+          <Segmented
+            label="Piano"
+            className="landscape:flex-col"
+            value={showKeyboard ? 'on' : 'off'}
+            onChange={(v) => setSetting('keyboard', v === 'on')}
+            options={[
+              { value: 'on', label: 'Show piano' },
+              { value: 'off', label: 'Score only' },
+            ]}
+          />
+
           <Segmented
             label="Hands"
             className="landscape:flex-col"
@@ -371,14 +384,6 @@ export function PracticeScreen({ piece, onExit }: Props) {
                   </button>
                 ))}
               </div>
-
-              <Button
-                size="sm"
-                variant={showKeyboard ? 'primary' : 'default'}
-                onClick={() => setSetting('keyboard', !showKeyboard)}
-              >
-                Keyboard {showKeyboard ? 'on' : 'off'}
-              </Button>
 
               <div className="flex gap-2">
                 <Button size="sm" className="flex-1" onClick={toggleLayout}>
