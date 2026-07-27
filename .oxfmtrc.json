@@ -12,6 +12,7 @@
     "spike.html",
     "src/**/__fixtures__",
     "public/model/**",
+    "public/catalogue/**",
     "pnpm-lock.yaml"
   ]
 }
