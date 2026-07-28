@@ -14,6 +14,14 @@ import { timeAgo } from '../progress/when';
 import type { PlayablePiece } from '../score/piece';
 import { usePieces } from '../score/usePieces';
 import { ActionMenu } from './ActionMenu';
+
+/** Shared with the library, so a level means the same thing in both places. */
+const LEVEL_NAMES: Record<number, string> = {
+  1: 'Getting started',
+  2: 'Building up',
+  3: 'Both hands',
+  4: 'Stretching',
+};
 import { Button, PieceRow, Section } from './kit';
 
 interface Props {
@@ -42,11 +50,24 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props)
   const working = items.filter((x) => !x.item.learned);
   const learned = items.filter((x) => x.item.learned);
 
-  // A sensible first thing to play, for someone who has never opened this before.
-  const suggestion = useMemo(
-    () => owned.filter((p) => p.level !== null).sort((a, b) => (a.level ?? 0) - (b.level ?? 0))[0],
-    [owned],
-  );
+  /**
+   * Somewhere to start, for someone who has never opened this before.
+   *
+   * One per level rather than a single easiest piece: an empty shelf offering
+   * exactly one thing reads as an instruction, and someone who already plays a
+   * little has no reason to think the app has anything else. Showing the range
+   * says what this is and lets them pick their own level.
+   */
+  const suggestions = useMemo(() => {
+    const byLevel = new Map<number, PlayablePiece>();
+    for (const p of owned) {
+      if (p.level === null) continue;
+      if (!byLevel.has(p.level)) byLevel.set(p.level, p);
+    }
+    return [...byLevel.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([level, piece]) => ({ level, piece }));
+  }, [owned]);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
@@ -79,16 +100,19 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props)
       {items.length === 0 && (
         <section className="flex flex-col gap-3">
           <p className="font-title text-sm text-ink-muted">
-            Nothing on your shelf yet. Pick something to work on and it'll appear here with your
-            progress.
+            Nothing on your shelf yet. Play one of these and it'll appear here with your progress,
+            or go and find something else.
           </p>
-          {suggestion && (
-            <div className="rounded-sharp border border-room-line bg-room-raised">
-              <PieceRow
-                title={`Start with ${suggestion.title}`}
-                sub={suggestion.composer}
-                onClick={() => onPick(suggestion)}
-              />
+          {suggestions.length > 0 && (
+            <div className="overflow-hidden rounded-sharp border border-room-line bg-room-raised">
+              {suggestions.map(({ level, piece }) => (
+                <PieceRow
+                  key={piece.id}
+                  title={piece.title}
+                  sub={`${piece.composer} · ${LEVEL_NAMES[level] ?? `Level ${level}`}`}
+                  onClick={() => onPick(piece)}
+                />
+              ))}
             </div>
           )}
           <Button block onClick={onLibrary}>
