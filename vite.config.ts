@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { recordPlugin } from './vite-record-plugin';
 import { readFileSync, existsSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 // getUserMedia needs a secure context, so testing on a real phone requires real
@@ -25,7 +26,25 @@ const haveCert = existsSync(KEY) && existsSync(CRT) && !process.env.PREVIEW_HTTP
  */
 const DEV_HOST = process.env.PIANO_DEV_HOST ?? '';
 
+/**
+ * Which build is running, stamped into every session recording.
+ *
+ * The service worker updates on the reload *after* a deploy, so a phone can be
+ * running the previous bundle while the server serves the new one. That cost a
+ * whole debugging round: a recording was analysed as evidence the fix hadn't
+ * worked when in fact the fix had never been loaded. A recording that names its
+ * own build makes that unmistakable instead of a guess.
+ */
+const BUILD_ID = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'nogit';
+  }
+})();
+
 export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   plugins: [
     react(),
     tailwindcss(),

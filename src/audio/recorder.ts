@@ -30,6 +30,8 @@ export interface SessionMeta {
   mode: string;
   sampleRate: number;
   startedAt: string;
+  /** Short git SHA of the build that produced this recording. */
+  buildId: string;
   /** The expected timeline, so replay knows ground truth. */
   steps: { index: number; pitches: number[]; beat: number }[];
   events: RecordedEvent[];

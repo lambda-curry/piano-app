@@ -130,6 +130,7 @@ export function usePracticeSession({
             mode,
             sampleRate: listener.current?.sampleRate || 22050,
             startedAt: new Date().toISOString(),
+            buildId: __BUILD_ID__,
             steps: forHand(timeline, hand).steps.map((s) => ({
               index: s.index,
               pitches: s.pitches,

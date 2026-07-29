@@ -22,6 +22,7 @@ interface Meta {
   hand: string;
   mode: string;
   sampleRate: number;
+  buildId?: string;
   steps: { index: number; pitches: number[]; beat: number; duration?: number }[];
   events: { atMs: number; kind: string; pitch?: number }[];
 }
@@ -65,7 +66,9 @@ const { samples, sampleRate } = readWav(`${base}.wav`);
 const meta: Meta = JSON.parse(readFileSync(`${base}.json`, 'utf8'));
 
 const playable = meta.steps.filter((s) => s.pitches.length);
-console.log(`\n${meta.pieceId} · ${meta.hand} hand · ${meta.mode} mode`);
+console.log(
+  `\n${meta.pieceId} · ${meta.hand} hand · ${meta.mode} mode · build ${meta.buildId ?? 'unstamped'}`,
+);
 console.log(
   `${(samples.length / sampleRate).toFixed(1)}s @ ${sampleRate}Hz · ${playable.length} notes expected\n`,
 );

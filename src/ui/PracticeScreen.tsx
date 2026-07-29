@@ -449,6 +449,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
                   Test link
                 </Button>
               </div>
+              {/* Which bundle is actually running. The service worker updates on
+                  the reload after a deploy, so this is the only reliable way to
+                  tell whether a fix is loaded before spending a take on it. */}
+              <p className="mt-2 font-label text-2xs text-paper-ink-muted">build {__BUILD_ID__}</p>
             </Disclosure>
           )}
 
