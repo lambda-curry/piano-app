@@ -48,6 +48,13 @@ export class Playback {
     const ctx = new AudioContext();
     this.ctx = ctx;
 
+    // iOS starts a new context suspended, and its clock does not advance until
+    // it is resumed — so every note gets scheduled for a moment that never
+    // arrives. The cursor still moved, because that runs on wall clock, which
+    // makes the failure look like "nothing happened" rather than "no audio".
+    // Safe to call anywhere: on a platform that autostarts, this is a no-op.
+    void ctx.resume().catch(() => {});
+
     const perBeat = 60 / Math.max(tempo, 1);
     const audible = notes.filter((n) => n.pitches.length && n.beat >= from);
     if (!audible.length) {
