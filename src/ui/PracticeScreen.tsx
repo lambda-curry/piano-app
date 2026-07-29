@@ -217,6 +217,10 @@ export function PracticeScreen({ piece, onExit }: Props) {
             <div
               className={cx(
                 'absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-lg p-1.5',
+                // Seven controls do not fit across a phone. Scrolling keeps
+                // every one of them reachable; wrapping would grow the bar
+                // upward over the music it is floating on.
+                'overflow-x-auto overscroll-x-contain [scrollbar-width:none]',
                 'bg-chrome shadow-panel backdrop-blur-sm',
                 'transition-[transform,opacity] duration-200 ease-out',
                 chromeUp
@@ -226,7 +230,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
             >
               <ChromeButton onClick={() => void stop().then(onExit)}>Exit</ChromeButton>
               <ChromeButton onClick={restart}>Restart</ChromeButton>
-              <span className="flex-1" />
+              <span className="min-w-2 flex-1" />
               <ChromeButton onClick={() => setZoom(zoomIdx - 1)} disabled={zoomIdx === 0}>
                 A−
               </ChromeButton>
@@ -287,9 +291,26 @@ export function PracticeScreen({ piece, onExit }: Props) {
           )}
           <div className="mb-0.5 flex items-center justify-between gap-2">
             <strong className="truncate font-title text-sm text-ink">{piece.title}</strong>
-            <Button size="sm" variant="quiet" onClick={onExit}>
-              Library
-            </Button>
+            <div className="flex shrink-0 items-center">
+              {/* Deliberately small and unlabelled. Recording is for when
+                  something is going wrong on a real phone, and typing a URL
+                  parameter on one is a chore — but it should not look like a
+                  control anyone is meant to press. */}
+              <button
+                onClick={() => setSetting('debugTools', !debugTools)}
+                title={debugTools ? 'Hide developer tools' : 'Show developer tools'}
+                aria-label="Developer tools"
+                className={cx(
+                  'cursor-pointer px-2 py-1 text-xs transition-opacity',
+                  debugTools ? 'opacity-100' : 'opacity-25 hover:opacity-60',
+                )}
+              >
+                🐞
+              </button>
+              <Button size="sm" variant="quiet" onClick={onExit}>
+                Library
+              </Button>
+            </div>
           </div>
 
           <Segmented
