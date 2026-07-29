@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { exportBackup, importBackup, useProgress, weakNotes } from '../progress/store';
 import { midiToName } from '../audio/lite';
 import { applyTheme, loadTheme, THEMES, type ThemeId } from '../design/theme';
+import { setSetting, useSetting } from '../settings';
 import { Button, Meter, Screen, Section, Segmented, Stat } from './kit';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 
 export function ProgressScreen({ onBack }: Props) {
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  const debugTools = useSetting('debugTools');
   const data = useProgress();
   const weak = useMemo(() => weakNotes(data).slice(0, 12), [data]);
 
@@ -92,6 +94,22 @@ export function ProgressScreen({ onBack }: Props) {
           options={THEMES.map((t) => ({ value: t.id, label: t.name }))}
         />
       </section>
+
+      {/* Only visible once it has been switched on, so it stays out of the way
+          of anyone who has no use for it — but can always be switched off. */}
+      {debugTools && (
+        <section className="mb-6">
+          <h2 className="mb-2 font-label text-2xs font-medium uppercase tracking-caps text-ink-muted">
+            Developer tools
+          </h2>
+          <p className="mb-3 font-title text-sm leading-normal text-ink-muted">
+            Session recording is available while this is on. It uploads the audio it captures to
+            whoever is running the server, so leave it off unless you were asked to record
+            something.
+          </p>
+          <Button onClick={() => setSetting('debugTools', false)}>Turn off</Button>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-2 font-label text-2xs font-medium uppercase tracking-caps text-ink-muted">

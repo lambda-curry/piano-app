@@ -6,7 +6,7 @@
 // or crashed take leaves usable audio on disk, and those are often the takes
 // worth studying.
 
-import type { Plugin } from 'vite';
+import type { Plugin, PreviewServer, ViteDevServer } from 'vite';
 import {
   appendFileSync,
   mkdirSync,
@@ -51,10 +51,11 @@ const readBody = (req: NodeJS.ReadableStream): Promise<Buffer> =>
   });
 
 export function recordPlugin(): Plugin {
-  return {
-    name: 'piano-record',
-    apply: 'serve',
-    configureServer(server) {
+  // `vite preview` is what sits behind the tunnel, so the endpoints have to
+  // exist there too — otherwise recording is only ever possible on the machine
+  // doing the developing, which is the one place the interesting failures
+  // don't happen.
+  const install = (server: ViteDevServer | PreviewServer) => {
       const rates = new Map<string, number>();
 
       // Access log for the handful of requests that matter when a phone in
@@ -152,6 +153,14 @@ export function recordPlugin(): Plugin {
         res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify(items));
       });
-    },
+  };
+
+  return {
+    name: 'piano-record',
+    apply: 'serve',
+    configureServer: install,
+    // The published build behind the tunnel is served by preview, and that is
+    // the only place a phone in another room can reach.
+    configurePreviewServer: install,
   };
 }

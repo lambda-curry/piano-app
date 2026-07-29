@@ -64,6 +64,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const cursorStyle = useSetting('cursor');
   const hand = useSetting('hand');
   const showKeyboard = useSetting('keyboard');
+  const debugTools = useSetting('debugTools');
 
   // Everything from the microphone to a graded result. The screen decides what
   // to practise; the session decides what happened.
@@ -208,7 +209,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
               )}
               {/* Visible while playing, not just before and after: a recording
                   that silently isn't reaching the server costs a whole take. */}
-              {import.meta.env.DEV && recordNote && (
+              {(import.meta.env.DEV || debugTools) && recordNote && (
                 <span className="font-label text-2xs tracking-wide text-fumbled">{recordNote}</span>
               )}
             </div>
@@ -405,7 +406,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
               was taking two slots in a rail that already scrolls. Folded away and
               dev-only — recording uploads a player's audio to whoever is running
               the server, so it stays something chosen deliberately. */}
-          {import.meta.env.DEV && (
+          {(import.meta.env.DEV || debugTools) && (
             <Disclosure label="Debug">
               <div className="flex gap-2">
                 <Button

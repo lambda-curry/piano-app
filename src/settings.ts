@@ -22,6 +22,15 @@ export interface Settings {
   showNames: boolean;
   /** Draw the keyboard alongside the score. */
   keyboard: boolean;
+  /**
+   * Show the developer tools in a published build.
+   *
+   * Off unless deliberately turned on, because recording uploads a player's
+   * audio to whoever is running the server. The interesting failures happen on
+   * a phone in another room, which is exactly where a dev-only flag cannot
+   * reach — so this exists, and stays a decision rather than a default.
+   */
+  debugTools: boolean;
   cursor: CursorStyle;
   hand: HandMode;
 }
@@ -38,6 +47,7 @@ const DEFAULTS: Settings = {
   // needs that answer is exactly the person who won't know to go looking for a
   // setting that provides it.
   keyboard: true,
+  debugTools: false,
   cursor: 'spotlight',
   // Right hand first — that's how a new piece is normally approached, and
   // demanding both hands from the first note is what silently stalls practice.
@@ -58,6 +68,7 @@ function parse(raw: unknown): Settings {
     zoomIdx: Number.isInteger(v.zoomIdx) ? (v.zoomIdx as number) : DEFAULTS.zoomIdx,
     showNames: typeof v.showNames === 'boolean' ? v.showNames : DEFAULTS.showNames,
     keyboard: typeof v.keyboard === 'boolean' ? v.keyboard : DEFAULTS.keyboard,
+    debugTools: typeof v.debugTools === 'boolean' ? v.debugTools : DEFAULTS.debugTools,
     cursor: oneOf(CURSORS, v.cursor, DEFAULTS.cursor),
     hand: oneOf(HANDS, v.hand, DEFAULTS.hand),
   };
