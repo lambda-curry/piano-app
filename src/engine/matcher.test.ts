@@ -386,6 +386,47 @@ describe('resyncing when a detection is dropped', () => {
     expect(m.allResults.map((r) => r.outcome)).toEqual(['missed', 'correct']);
   });
 
+  it('ignores wrong notes the piece could not contain', () => {
+    // Straight from a recorded failure: showing the app off in a loud room, the
+    // detector named A2, B2 and G3 twelve times against Ode to Joy, which lives
+    // around E4. A named wrong note advances the cursor — correct for a real
+    // misread, ruinous for a phantom — so the score walked to note 15 of 30
+    // while nobody touched a key.
+    const steps = Array.from({ length: 8 }, (_, i) => ({
+      index: i,
+      pitches: [64 + (i % 5)],
+      beat: i,
+      duration: 1,
+    }));
+    const m = new Matcher(steps, { mode: 'wait' });
+    m.start(0);
+
+    for (const pitch of [55, 47, 45, 55, 47, 45, 55, 47, 45, 55, 47, 45]) {
+      m.observeWrong(pitch, 100);
+    }
+
+    expect(m.currentIndex).toBe(0);
+    expect(m.allResults).toEqual([]);
+  });
+
+  it('still counts a wrong note within reach of the piece', () => {
+    // The other half: a genuine misread is a neighbouring key, and that has to
+    // keep advancing — it is how a fumble gets recorded and later corrected.
+    const steps = Array.from({ length: 8 }, (_, i) => ({
+      index: i,
+      pitches: [64 + (i % 5)],
+      beat: i,
+      duration: 1,
+    }));
+    const m = new Matcher(steps, { mode: 'wait' });
+    m.start(0);
+
+    m.observeWrong(63, 100);
+
+    expect(m.currentIndex).toBe(1);
+    expect(m.allResults.map((r) => r.outcome)).toEqual(['wrong']);
+  });
+
   it('does not let sustained noise walk the score to the end', () => {
     // The reported bug, and the one the single-onset test above missed: talking
     // near the phone auto-advanced through an entire piece and ended it.

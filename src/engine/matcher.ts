@@ -49,6 +49,15 @@ export interface StepResult {
   timingErrorMs?: number;
 }
 
+/**
+ * How far outside the piece's own range a wrong note can plausibly land.
+ *
+ * A five-finger span. Misreading puts a finger on a neighbouring key or a hand
+ * a position off — it does not put it two octaves down, which is what the room
+ * does when it is mistaken for a note.
+ */
+const WRONG_NOTE_REACH = 5;
+
 /** Consecutive resyncs allowed before she has to actually play something. */
 const MAX_UNEARNED_RESYNCS = 1;
 
@@ -122,9 +131,16 @@ export class Matcher {
   /** Steps left behind wrong or missed, still open to being corrected. */
   private failed = new Map<number, StepResult>();
 
+  /** The piece's own pitch range, widened by a hand span. */
+  private readonly reach: [number, number];
+
   constructor(steps: StepView[], options: Partial<MatcherOptions> = {}) {
     this.steps = steps.filter((s) => s.pitches.length > 0);
     this.opts = { ...DEFAULT_OPTIONS, ...options };
+    const all = this.steps.flatMap((s) => s.pitches);
+    this.reach = all.length
+      ? [Math.min(...all) - WRONG_NOTE_REACH, Math.max(...all) + WRONG_NOTE_REACH]
+      : [0, 127];
   }
 
   get currentIndex(): number {
@@ -304,6 +320,14 @@ export class Matcher {
 
     const step = this.steps[this.cursor];
     if (!step || step.pitches.includes(pitch)) return null;
+
+    // Out of the piece's reach entirely: that's the room, not a misread.
+    //
+    // A named wrong note advances the cursor, which is right for a real mistake
+    // and ruinous for a phantom one. Talking near the phone in a loud room named
+    // A2, B2 and G3 twelve times against a piece living around E4 — two octaves
+    // below anything on the page — and walked the score forward each time.
+    if (pitch < this.reach[0] || pitch > this.reach[1]) return null;
 
     this.wrongThisStep.push(pitch);
     return this.completeStep('wrong', now);
