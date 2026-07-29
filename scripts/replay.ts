@@ -10,10 +10,11 @@
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { LiteDetector } from '../src/audio/lite';
+import { Mic } from '../src/audio/mic';
+import { AUDIO_N_SAMPLES } from '../src/audio/constants';
+import { Listener } from '../src/engine/listener';
+import { Matcher, type Mode, type PlayedNote } from '../src/engine/matcher';
 
-const WINDOW = 4096;
-const HOP = 512;
 const DIR = resolve(process.cwd(), 'recordings');
 
 interface Meta {
@@ -21,7 +22,7 @@ interface Meta {
   hand: string;
   mode: string;
   sampleRate: number;
-  steps: { index: number; pitches: number[]; beat: number }[];
+  steps: { index: number; pitches: number[]; beat: number; duration?: number }[];
   events: { atMs: number; kind: string; pitch?: number }[];
 }
 
@@ -69,51 +70,101 @@ console.log(
   `${(samples.length / sampleRate).toFixed(1)}s @ ${sampleRate}Hz · ${playable.length} notes expected\n`,
 );
 
-// Replay the app's own logic, including the guards the listener applies — without
-// them the numbers here describe a detector the app doesn't actually run.
-const REFRACTORY_MS = 80;
-const WINDOW_MS = (WINDOW / 22050) * 1000;
-const DEDUPE_MS = Math.round(WINDOW_MS) + 60;
+// Drive the real Listener and the real Matcher over the recorded audio.
+//
+// Nothing here reimplements detection. An earlier version of this script had its
+// own copy of the accept/dedupe/refractory logic and a comment claiming it
+// mirrored the listener; it had drifted, it never ran the matcher at all, and so
+// it reported a clean bill of health on a session where the live app walked
+// through half a piece on room noise. A harness that can't reproduce the bug is
+// worse than no harness, because it argues against the person reporting it.
 
-const detector = new LiteDetector(WINDOW);
-let idx = 0;
+const HOP = 512;
+const TICK_MS = 120;
+const STALL_RECOVERY_MS = 6000;
+
+const steps = playable.map((s) => ({
+  index: s.index,
+  pitches: s.pitches,
+  beat: s.beat,
+  duration: s.duration ?? 1,
+}));
+
+const mic = new Mic(AUDIO_N_SAMPLES);
+let clock = 0;
+
 const hits: { pitch: number; atMs: number }[] = [];
+const wrongs: { pitch: number; atMs: number }[] = [];
 let extraOnsets = 0;
-let lastAcceptedAt = -Infinity;
-const lastByPitch = new Map<number, number>();
 
-for (let start = 0; start + WINDOW <= samples.length; start += HOP) {
-  if (idx >= playable.length) break;
-  const atMs = ((start + WINDOW) / sampleRate) * 1000;
-  // Always analyse, so each pitch's floor stays continuous; suppression applies
-  // to acceptance only. This mirrors the listener exactly.
-  const res = detector.verify(samples.subarray(start, start + WINDOW), playable[idx].pitches);
-  if (atMs - lastAcceptedAt < REFRACTORY_MS) continue;
+const matcher = new Matcher(steps, { mode: meta.mode as Mode });
 
-  const fresh = res.present.filter((p) => atMs - (lastByPitch.get(p) ?? -Infinity) >= DEDUPE_MS);
-  if (fresh.length) {
-    for (const p of fresh) {
-      lastByPitch.set(p, atMs);
-      detector.markAccepted(p);
-    }
-    lastAcceptedAt = atMs;
-    hits.push({ pitch: fresh[0], atMs });
-    idx++;
-  } else if (res.onset) {
-    extraOnsets++;
+const listener = new Listener(
+  {
+    onNotes: (notes: PlayedNote[]) => {
+      for (const n of notes) hits.push({ pitch: n.pitch, atMs: clock });
+      matcher.observe(
+        notes.map((n) => ({ ...n, at: clock })),
+        clock,
+      );
+    },
+    onWrongNote: (pitch: number) => {
+      wrongs.push({ pitch, atMs: clock });
+      matcher.markWrong();
+      matcher.observeWrong(pitch, clock);
+    },
+  },
+  { mic, now: () => clock },
+);
+
+matcher.start(0);
+listener.setTargets(matcher.activePitches);
+
+let lastTick = 0;
+for (let pos = 0; pos + HOP <= samples.length; pos += HOP) {
+  mic.feed(samples.subarray(pos, pos + HOP));
+  clock = ((pos + HOP) / sampleRate) * 1000;
+
+  // The app re-points the listener from a 120ms interval, not every frame.
+  if (clock - lastTick >= TICK_MS) {
+    lastTick = clock;
+    const stalled = matcher.stalledMs(clock) > STALL_RECOVERY_MS;
+    listener.setTargets(stalled ? matcher.recoveryPitches() : matcher.activePitches);
+    matcher.tick(clock);
   }
+
+  listener.pump();
+  if (matcher.finished) break;
 }
+
+const outcomes = matcher.allResults.reduce<Record<string, number>>((acc, r) => {
+  acc[r.outcome] = (acc[r.outcome] ?? 0) + 1;
+  return acc;
+}, {});
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const name = (m: number) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`;
 
 console.log(`detected ${hits.length}/${playable.length} expected notes`);
-console.log(`unmatched onsets (wrong notes or noise): ${extraOnsets}`);
+console.log(`wrong notes named: ${wrongs.length}`);
+console.log(
+  `steps completed: ${matcher.allResults.length}/${playable.length}` +
+    (matcher.allResults.length
+      ? ` (${Object.entries(outcomes)
+          .map(([k, v]) => `${v} ${k}`)
+          .join(', ')})`
+      : ''),
+);
+if (wrongs.length) {
+  const byPitch = [...new Set(wrongs.map((w) => w.pitch))].sort((a, b) => a - b);
+  console.log(`wrong-note pitches: ${byPitch.map(name).join(', ')}`);
+}
+void extraOnsets;
 
-if (hits.length < playable.length) {
-  const stuckOn = playable[hits.length];
+if (matcher.currentIndex < playable.length) {
+  const stuckOn = playable[Math.min(matcher.currentIndex, playable.length - 1)];
   console.log(
-    `\nSTALLED waiting for ${stuckOn.pitches.map(name).join('+')} (note ${hits.length + 1})`,
+    `\nSTALLED waiting for ${stuckOn.pitches.map(name).join('+')} (note ${matcher.currentIndex + 1})`,
   );
   const lastAt = hits.length ? hits[hits.length - 1].atMs : 0;
   console.log(
@@ -135,7 +186,8 @@ const live = meta.events.filter((e) => e.kind === 'detected');
 console.log(`\nlive run detected ${live.length} notes; this replay found ${hits.length}`);
 if (live.length !== hits.length) {
   console.log(
-    '(a difference means the live path saw something the offline replay does not — check gate/refractory)',
+    '(this harness runs the real Listener and Matcher, so a gap now means the ' +
+      'recorded run differs — device cadence, or code that has changed since)',
   );
 }
 

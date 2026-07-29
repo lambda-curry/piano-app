@@ -136,6 +136,14 @@ export class Mic {
     this.push(Float32Array.from(out));
   }
 
+  /**
+   * Write captured audio directly, for an offline replay driving the real
+   * listener over a recorded session. The live path goes through start().
+   */
+  feed(chunk: Float32Array): void {
+    this.push(chunk);
+  }
+
   private push(chunk: Float32Array): void {
     for (let i = 0; i < chunk.length; i++) {
       this.ring[this.writeIdx] = chunk[i];

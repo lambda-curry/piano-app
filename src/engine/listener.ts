@@ -96,7 +96,7 @@ const HEARING_LEVEL = 0.002;
 export class Listener {
   // The ring buffer stays model-sized so the diagnostics page can still hand a
   // full window to Basic Pitch; live practice only ever reads the tail.
-  private mic = new Mic(AUDIO_N_SAMPLES);
+  private mic: Mic;
   private lite = new LiteDetector(FAST_WINDOW);
 
   private timer: number | null = null;
@@ -112,7 +112,19 @@ export class Listener {
   /** Pitches currently worth accepting; empty means accept anything. */
   private targets = new Set<number>();
 
-  constructor(private readonly cb: ListenerCallbacks) {}
+  /**
+   * The mic and the clock are injected so the whole detection path can be driven
+   * offline over a recorded session. Both default to the live ones.
+   */
+  constructor(
+    private readonly cb: ListenerCallbacks,
+    deps: { mic?: Mic; now?: () => number } = {},
+  ) {
+    this.mic = deps.mic ?? new Mic(AUDIO_N_SAMPLES);
+    this.now = deps.now ?? (() => performance.now());
+  }
+
+  private readonly now: () => number;
 
   get sampleRate(): number {
     return this.mic.sampleRate;
@@ -159,7 +171,20 @@ export class Listener {
    */
   private loop = (): void => {
     if (!this.running) return;
+    this.pump();
+    this.timer = window.setTimeout(this.loop, FAST_INTERVAL_MS);
+  };
 
+  /**
+   * One iteration of the detection loop.
+   *
+   * Public, and driven by an injected clock, so an offline replay runs *this*
+   * code rather than a copy of it. scripts/replay.ts used to reimplement the
+   * accept/dedupe/refractory logic and claim to mirror it; it had drifted, never
+   * ran the matcher at all, and so reported "nothing wrong" on a recording where
+   * the live app walked through half a piece on room noise.
+   */
+  pump(): void {
     const level = this.mic.rms();
     // Kept only to drive the "hearing you" indicator, so the player can tell the
     // mic is picking something up. It no longer gates anything.
@@ -170,7 +195,7 @@ export class Listener {
     // times a second — the reconciliation then delays the very timer doing the
     // detection, which shows up as the cursor lagging the playing. A level meter
     // needs nothing like that resolution.
-    const nowMs = performance.now();
+    const nowMs = this.now();
     if (nowMs - this.lastLevelReport > LEVEL_REPORT_MS || open !== this.lastGateOpen) {
       this.lastLevelReport = nowMs;
       this.lastGateOpen = open;
@@ -192,7 +217,7 @@ export class Listener {
     // Only the analysis window need be filled — 186ms, not the ring's 2 seconds.
     if (this.mic.hasSamples(FAST_WINDOW) && this.targets.size && fresh >= MIN_NEW_SAMPLES) {
       this.lastAnalysed = this.mic.samplesWritten;
-      const now = performance.now();
+      const now = this.now();
       const { onset, present } = this.lite.verify(this.mic.read(FAST_WINDOW), [...this.targets]);
 
       // Analysis runs every frame even while suppressed, because each pitch's
@@ -236,9 +261,7 @@ export class Listener {
         if (struck !== null) this.cb.onWrongNote?.(struck);
       }
     }
-
-    this.timer = window.setTimeout(this.loop, FAST_INTERVAL_MS);
-  };
+  }
 
   /** One strike per pitch per DEDUPE_MS. */
   private dedupe(candidates: PlayedNote[], now: number): PlayedNote[] {
