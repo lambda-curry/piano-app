@@ -24,9 +24,7 @@ export function Section({
       </h2>
       {/* Deliberately not clipping its contents: an action menu opens downward
           out of its row, and overflow-hidden here cut it off inside the card. */}
-      <div className="rounded-sharp border border-room-line bg-room-raised">
-        {children}
-      </div>
+      <div className="rounded-sharp border border-room-line bg-room-raised">{children}</div>
     </section>
   );
 }
