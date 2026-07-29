@@ -386,6 +386,37 @@ describe('resyncing when a detection is dropped', () => {
     expect(m.allResults.map((r) => r.outcome)).toEqual(['missed', 'correct']);
   });
 
+  it('does not let sustained noise walk the score to the end', () => {
+    // The reported bug, and the one the single-onset test above missed: talking
+    // near the phone auto-advanced through an entire piece and ended it.
+    //
+    // One stray onset is already handled. What wasn't: noise keeps arriving. Each
+    // stall opens the next note to detection, a resync then completes two steps
+    // and resets the clock, and the cycle repeats — so a piece walks itself
+    // forward at two notes per stall while nobody plays a thing. In wait mode,
+    // where the entire promise is that it waits, that has to be impossible.
+    const steps = Array.from({ length: 30 }, (_, i) => ({
+      index: i,
+      pitches: [60 + (i % 12)],
+      beat: i,
+      duration: 1,
+    }));
+    const m = new Matcher(steps, { mode: 'wait' });
+    m.start(0);
+
+    // Noise on whatever the cursor is about to expect, once per stall window,
+    // for two minutes. Never the note actually being waited for.
+    let now = 0;
+    for (let i = 0; i < 40 && m.currentIndex < steps.length; i++) {
+      now += 6500;
+      const upcoming = steps[m.currentIndex + 1]?.pitches[0];
+      if (upcoming === undefined) break;
+      m.observe([{ pitch: upcoming, at: now, confidence: 0.9 }], now);
+    }
+
+    expect(m.currentIndex).toBeLessThan(4);
+  });
+
   it('treats an early upcoming note as wrong rather than as progress', () => {
     const m = new Matcher(twoNotes(), { mode: 'wait' });
     m.start(0);

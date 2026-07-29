@@ -49,6 +49,9 @@ export interface StepResult {
   timingErrorMs?: number;
 }
 
+/** Consecutive resyncs allowed before she has to actually play something. */
+const MAX_UNEARNED_RESYNCS = 1;
+
 export interface MatcherOptions {
   mode: Mode;
   /** Beats per minute, quarter-note beats. */
@@ -101,6 +104,15 @@ export class Matcher {
 
   private cursor = 0;
   private stepEnteredAt = 0;
+  /**
+   * Resyncs since the last note she genuinely played.
+   *
+   * A dropped detection is believable once. A dropped detection on every note in
+   * a row is not — that is noise, and treating it as "she's ahead" is how a piece
+   * walks itself to the end while nobody plays. Real playing clears this the
+   * moment any note actually matches.
+   */
+  private resyncsSinceProgress = 0;
   private satisfied = new Set<number>();
   private wrongThisStep: number[] = [];
   private results: StepResult[] = [];
@@ -205,7 +217,11 @@ export class Matcher {
         // Repairing an earlier fumble. Nothing to advance — she is fixing the
         // past, and the cursor stays where the music actually is.
         continue;
-      } else if (this.isUpcoming(note.pitch) && this.stalledMs(now) > this.opts.resyncAfterMs) {
+      } else if (
+        this.isUpcoming(note.pitch) &&
+        this.stalledMs(now) > this.opts.resyncAfterMs &&
+        this.resyncsSinceProgress < MAX_UNEARNED_RESYNCS
+      ) {
         // She's ahead of the cursor, and has been on this note long enough that
         // a dropped detection is the better explanation than noise. Advance to
         // catch up instead of marking her wrong.
@@ -224,6 +240,7 @@ export class Matcher {
 
       const needed = Math.max(1, Math.ceil(step.pitches.length * this.opts.chordTolerance));
       if (this.satisfied.size >= needed) {
+        this.resyncsSinceProgress = 0;
         completed.push(this.completeStep('correct', now));
       }
     }
@@ -361,6 +378,7 @@ export class Matcher {
 
     // The skipped note is recorded as missed rather than silently dropped, so
     // the progress data still reflects what actually happened.
+    this.resyncsSinceProgress++;
     const out: StepResult[] = [this.completeStep('missed', now)];
     this.satisfied.add(pitch);
 
