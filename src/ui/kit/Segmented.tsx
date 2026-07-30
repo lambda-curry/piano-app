@@ -18,6 +18,12 @@ interface Props<T extends string | number> {
    * stacked rungs push the start button off a phone screen.
    */
   stacked?: boolean;
+  /**
+   * Tighter padding, for a row of many short options in the landscape rail.
+   * Four options at the default padding overflow a phone's practice rail —
+   * "100%" is wider than the "88" it replaced, and the last one falls off.
+   */
+  dense?: boolean;
   className?: string;
 }
 
@@ -27,6 +33,7 @@ export function Segmented<T extends string | number>({
   onChange,
   label,
   stacked,
+  dense,
   className,
 }: Props<T>) {
   return (
@@ -47,7 +54,10 @@ export function Segmented<T extends string | number>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'flex-1 cursor-pointer rounded-sharp px-3 font-label text-2xs font-medium uppercase',
+            // min-w-0 so a flex child may shrink below its content: without it
+            // the row simply overflows the rail rather than dividing it up.
+            'min-w-0 flex-1 cursor-pointer rounded-sharp font-label text-2xs font-medium uppercase',
+            dense ? 'px-1' : 'px-3',
             'tracking-label transition-colors min-h-(--hit-target)',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
             value === o.value

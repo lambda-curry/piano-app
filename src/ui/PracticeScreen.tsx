@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Mode } from '../engine/matcher';
 import { load } from '../progress/store';
 import {
+  budgetMs,
   nextRung,
   rhythmScore,
   rungLabel,
   rungTempo,
   scoreRun,
+  stepCredit,
   TEMPO_RUNGS,
 } from '../progress/scoring';
 import { forHand, type HandMode } from '../score/model';
@@ -149,6 +151,17 @@ export function PracticeScreen({ piece, onExit }: Props) {
   const fumbled = results.filter((r) => r.outcome === 'wrong').length;
   const corrected = results.filter((r) => r.outcome === 'corrected').length;
   const missed = results.filter((r) => r.outcome === 'missed').length;
+  // Why a run of clean notes still isn't 100%.
+  //
+  // Every note here was played right, so the tally had nothing to show and the
+  // score looked arbitrary — "30 of 30 clean" next to 96% reads as a bug. The
+  // missing part is pace: a note found slowly earns less than one found on
+  // sight, and that is worth naming rather than leaving to be inferred.
+  const slow = results.filter(
+    (r) =>
+      r.outcome === 'correct' &&
+      stepCredit(r.outcome, r.hesitationMs, budgetMs(r.beats, tempo)) < 1,
+  ).length;
   const totalNotes = timeline
     ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length
     : 0;
@@ -357,19 +370,24 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
           <div className="flex flex-col gap-1">
             <span className="font-label text-2xs uppercase tracking-caps text-ink-muted">
-              Practising at (♩)
+              Speed
             </span>
-            {/* Stays horizontal where the other pickers stack: four rungs in a
-                column push Start off the bottom of a landscape phone, and bare
-                numbers fit where "up to speed" and a ♩ on each would not. */}
+            {/* Percentages rather than bare metronome marks. "44" only means
+                half speed to someone who already knows the piece is written at
+                88, which is exactly the person who doesn't need the control.
+                The mark is still there on hover for anyone who reads it.
+
+                Stays horizontal where the other pickers stack: four rungs in a
+                column push Start off the bottom of a landscape phone. */}
             <Segmented
+              dense
               label="Practice tempo"
               value={rung}
               onChange={setRung}
-              options={TEMPO_RUNGS.map((_, i) => ({
+              options={TEMPO_RUNGS.map((share, i) => ({
                 value: i,
-                label: String(rungTempo(piece.tempo, i)),
-                title: rungLabel(piece.tempo, i),
+                label: `${Math.round(share * 100)}%`,
+                title: `♩=${rungTempo(piece.tempo, i)} · ${rungLabel(piece.tempo, i)}`,
               }))}
             />
           </div>
@@ -476,16 +494,31 @@ export function PracticeScreen({ piece, onExit }: Props) {
               be visible without going looking for it, or a whole take is lost. */}
           {recordNote && <p className="font-title text-xs text-ink-muted">{recordNote}</p>}
 
-          {/* Before playing it, hear it. Half of choosing what to learn is
+          {/* Side by side: they are the two things you do from this screen, and
+              stacked they cost a row of the one panel that has to fit above the
+              fold on a landscape phone. Start takes the wider share — it is the
+              one being reached for.
+
+              Before playing it, hear it. Half of choosing what to learn is
               knowing how it goes, and mid-practice the same button answers
               "is that what this is supposed to sound like?". */}
-          <Button onClick={listen} disabled={!timeline}>
-            {listening ? '■ Stop' : '▶ Listen'}
-          </Button>
-
-          <Button variant="primary" onClick={begin} disabled={!timeline}>
-            {timeline ? 'Start' : 'Loading…'}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              className="min-w-0 flex-1 whitespace-nowrap"
+              onClick={listen}
+              disabled={!timeline}
+            >
+              {listening ? '■ Stop' : '▶ Listen'}
+            </Button>
+            <Button
+              className="min-w-0 flex-1 whitespace-nowrap"
+              variant="primary"
+              onClick={begin}
+              disabled={!timeline}
+            >
+              {timeline ? 'Start' : 'Loading…'}
+            </Button>
+          </div>
         </Panel>
       )}
 
@@ -522,11 +555,12 @@ export function PracticeScreen({ piece, onExit }: Props) {
               <span className="tally-rhythm">{Math.round(rhythm * 100)}% in time</span>
             </div>
           )}
-          {(fumbled > 0 || corrected > 0) && (
+          {(fumbled > 0 || corrected > 0 || missed > 0 || slow > 0) && (
             <div className="flex flex-wrap gap-3 font-label text-xs tracking-wide">
               {fumbled > 0 && <span className="text-fumbled">{fumbled} fumbled</span>}
               {corrected > 0 && <span className="text-worked">{corrected} fixed</span>}
               {missed > 0 && <span className="text-ink-faint">{missed} missed</span>}
+              {slow > 0 && <span className="text-ink-muted">{slow} found slowly</span>}
             </div>
           )}
           <div
