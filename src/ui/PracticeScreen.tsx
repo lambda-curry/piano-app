@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Mode } from '../engine/matcher';
 import { load } from '../progress/store';
-import { nextRung, rhythmScore, rungLabel, rungTempo, TEMPO_RUNGS } from '../progress/scoring';
+import {
+  nextRung,
+  rhythmScore,
+  rungLabel,
+  rungTempo,
+  scoreRun,
+  TEMPO_RUNGS,
+} from '../progress/scoring';
 import { forHand, type HandMode } from '../score/model';
 import type { PlayablePiece } from '../score/piece';
 import { midiToName } from '../audio/lite';
@@ -127,9 +134,18 @@ export function PracticeScreen({ piece, onExit }: Props) {
     revealChrome();
   };
 
-  const accuracy = results.length
-    ? Math.round((results.filter((r) => r.outcome === 'correct').length / results.length) * 100)
-    : 0;
+  // The same number the library card shows, computed the same way.
+  //
+  // Counting clean outcomes instead reported 100% on a run whose card said 98%,
+  // because a note found slowly is still `correct` — the credit it earns tapers
+  // with hesitation and the outcome doesn't record that. Two numbers for one
+  // run, disagreeing, and the summary was the one that looked wrong.
+  //
+  // `tempo` here is already rungTempo(piece.tempo, rung), which is what the
+  // store banks credit at, so the two agree by construction rather than by
+  // coincidence.
+  const accuracy = results.length ? Math.round(scoreRun(results, tempo, results.length) * 100) : 0;
+  const clean = results.filter((r) => r.outcome === 'correct').length;
   const fumbled = results.filter((r) => r.outcome === 'wrong').length;
   const corrected = results.filter((r) => r.outcome === 'corrected').length;
   const missed = results.filter((r) => r.outcome === 'missed').length;
@@ -485,13 +501,13 @@ export function PracticeScreen({ piece, onExit }: Props) {
       {phase === 'done' && (
         <Panel>
           {/* Two separate facts, because one alone misleads: stopping after two
-              clean notes is 100% accurate and 7% of the piece, and reporting
-              only the first reads as "mastered". */}
+              clean notes scores well on what was played and covers 7% of the
+              piece, and reporting only the first reads as "mastered". Coverage
+              is the line at the bottom. */}
           <div className="score-line">
             <span className="big">{accuracy}%</span>
             <span className="label">
-              clean · {results.filter((r) => r.outcome === 'correct').length} of {results.length}{' '}
-              played
+              {clean} of {results.length} notes clean
             </span>
           </div>
           {/* Fumbles are their own number rather than folded into the score: a

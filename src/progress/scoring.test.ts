@@ -85,6 +85,19 @@ describe('scoring a run', () => {
   it('cannot be inflated past full by extra notes', () => {
     expect(scoreRun(cleanRun(40), 60, 30)).toBe(1);
   });
+
+  it('agrees with the piece score a first run banks', () => {
+    // The run summary and the library card are two readings of one performance
+    // and have to match. They didn't: the summary counted clean *outcomes* and
+    // read 100% where the card read 98%, because a note found slowly is still
+    // `correct` while the credit it earns tapers with hesitation.
+    const run = [
+      ...cleanRun(29),
+      { stepIndex: 29, outcome: 'correct' as const, hesitationMs: 4000, beats: 1 },
+    ];
+    expect(scoreRun(run, 60, 30)).toBeCloseTo(pieceScore(mergeBest([], run, 60), 30));
+    expect(scoreRun(run, 60, 30)).toBeLessThan(1);
+  });
 });
 
 describe('tempo rungs', () => {
