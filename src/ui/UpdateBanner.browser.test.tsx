@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 const render = (ui: ReactNode) => flushSync(() => root.render(ui));
-const banner = () => host.querySelector('button');
+const banner = () => host.querySelector('[data-testid="update-action"]') as HTMLElement | null;
 
 describe('the update offer', () => {
   it('shows nothing when no update is waiting', () => {
@@ -44,7 +44,7 @@ describe('the update offer', () => {
     updateAvailable(vi.fn());
     render(<UpdateBanner screen="shelf" />);
 
-    expect(host.textContent).toContain('new version');
+    expect(host.textContent).toContain('Update available');
     expect(banner()).toBeTruthy();
   });
 
@@ -64,7 +64,7 @@ describe('the update offer', () => {
     expect(host.textContent).toBe('');
 
     render(<UpdateBanner screen="shelf" />);
-    expect(host.textContent).toContain('new version');
+    expect(host.textContent).toContain('Update available');
   });
 
   it('applies the update only when tapped', () => {

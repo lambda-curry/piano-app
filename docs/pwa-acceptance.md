@@ -97,6 +97,62 @@ iOS are Safari with a different shell and cannot.
    bar does not sit on top of the in-play controls.
 7. **Update behaviour.** As iPhone step 8.
 
+## Safe areas, in the installed app
+
+These only reproduce **installed** — in a browser tab the toolbars occupy the
+inset area and hide the bug. Add to Home Screen first, then launch from there.
+
+`src/ui/safearea.browser.test.tsx` covers the same ground with simulated insets
+(portrait 47/34, landscape 44 a side), so what is left here is what a headless
+browser cannot judge: whether it looks right, and whether the screen is
+comfortable to use with a thumb.
+
+1. **Portrait, top.** The title and the top-right action must sit clear below the
+   status bar, not tucked under it. The score itself is allowed to bleed to the
+   edges — that is deliberate.
+2. **Portrait, bottom.** The home indicator must not overlap the setup panel's
+   buttons. Swipe up from the very bottom: it should trigger the system gesture,
+   not press Start.
+3. **Landscape, both sides.** Rotate. The notch takes a whole side — the practice
+   rail must not have any control under it, and the score may pass beneath. Check
+   both rotations; the notch swaps sides and only one of them is usually tested.
+4. **The way out.** In landscape, the **Library** handle at the top of the rail
+   must be fully visible and comfortably tappable — at least 44×44pt. It sits
+   nearest the hardware edge and is the control you want when something is wrong.
+5. **Floating controls in play.** Start a piece and tap to reveal the controls.
+   The bar must sit above the home indicator, and every control must be reachable
+   by scrolling it horizontally.
+6. **Zoom is not disabled.** Pinch the score. It must zoom — `maximum-scale` was
+   removed for exactly this reason, and someone reading small notation is the
+   person who most needs it.
+7. **Toolbar-height changes.** In a browser tab (not installed), scroll so
+   Safari's toolbars collapse and expand. Bottom controls must stay put and stay
+   reachable: the layout uses `dvh`, which tracks the visible viewport, where
+   `100vh` is the largest it ever gets.
+
+## Live update, end to end
+
+The one behaviour that cannot be checked without two builds. Do this against the
+alpha, with the app **installed**.
+
+1. Open the installed app and start a practice run. Leave it running.
+2. Deploy a new build (see the HTTPS section above — building into `dist` while
+   `pnpm serve` is running is the deploy).
+3. **Watch the running session.** Nothing may happen: no reload, no flicker, no
+   interruption. This is the whole point — a reload here loses the take.
+4. Leave practice. An **Update available — Refresh to update** bar appears at the
+   bottom, clear of the home indicator.
+5. Tap **Refresh**. The app reloads **once** and comes back on the new build.
+   Confirm via the 🐞 build line: it must equal the new `git rev-parse --short
+HEAD`.
+6. Watch for a second reload in the next few seconds. There must not be one — a
+   worker claiming other tabs can fire `controllerchange` again, and that path is
+   guarded.
+
+If the bar never appears, the worker did not see an update: check that the build
+actually changed `sw.js`, and remember that an installed PWA may hold the old
+worker until it is fully quit and relaunched.
+
 ## Where the storage boundary actually is
 
 Everything is kept in `localStorage`, per origin, on that one device. There is no

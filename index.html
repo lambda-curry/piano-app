@@ -5,10 +5,12 @@
     <!-- Shared from a subdomain of a real business's domain. robots.txt blocks
          crawling; this blocks indexing of a URL found any other way. -->
     <meta name="robots" content="noindex, nofollow" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
-    />
+    <!-- viewport-fit=cover so the score can bleed under the notch; the tokens in
+         design/tokens.css keep controls out from under it.
+
+         No maximum-scale: it silently disables pinch-zoom on iOS, and someone
+         reading small notation is exactly the person who needs to zoom in. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e1116" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

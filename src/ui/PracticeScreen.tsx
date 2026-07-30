@@ -225,7 +225,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
               />
             </div>
 
-            <div className="pointer-events-none absolute right-3 top-2.5 flex items-center gap-2 rounded-full bg-paper-ink/6 px-2.5 py-1">
+            <div className="pointer-events-none absolute right-[calc(0.75rem+var(--safe-right))] top-[calc(0.625rem+var(--safe-top))] flex items-center gap-2 rounded-full bg-paper-ink/6 px-2.5 py-1">
               {/* Whether the app can hear the room at all, parked where it can be
                   caught peripherally rather than looked at. */}
               <span
@@ -248,7 +248,9 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
             <div
               className={cx(
-                'absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-lg p-1.5',
+                'absolute flex items-center gap-1.5 rounded-lg p-1.5',
+                'bottom-[calc(0.5rem+var(--safe-bottom))]',
+                'left-[calc(0.5rem+var(--safe-left))] right-[calc(0.5rem+var(--safe-right))]',
                 // Seven controls do not fit across a phone. Scrolling keeps
                 // every one of them reachable; wrapping would grow the bar
                 // upward over the music it is floating on.
@@ -281,7 +283,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
             </div>
 
             {!chromeUp && (
-              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 font-label text-2xs tracking-wide text-paper-ink-muted">
+              <div className="pointer-events-none absolute bottom-[calc(0.625rem+var(--safe-bottom))] left-1/2 -translate-x-1/2 font-label text-2xs tracking-wide text-paper-ink-muted">
                 tap for controls
               </div>
             )}
@@ -293,7 +295,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
             space and the place a glance goes first. Hidden while setting up,
             where there is no current note for it to point at. */}
         {showKeyboard && range && phase !== 'setup' && (
-          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(0.5rem+var(--safe-top))] flex justify-center">
             <Keyboard range={range} expected={expected} fresh={freshNotes} />
           </div>
         )}
@@ -356,7 +358,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
               >
                 🐞
               </button>
-              <Button size="sm" variant="quiet" onClick={onExit}>
+              <Button variant="quiet" onClick={onExit} data-testid="back-handle">
                 Library
               </Button>
             </div>

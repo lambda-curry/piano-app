@@ -17,6 +17,15 @@ type Applier = () => void | Promise<void>;
 
 let applier: Applier | null = null;
 let ready = false;
+/**
+ * Set the moment an update is accepted, and never cleared.
+ *
+ * Accepting activates the waiting worker and reloads. Both a second tap and a
+ * second `controllerchange` would reload again — the first losing whatever the
+ * first reload was already doing, the second looping. One acceptance, one
+ * reload.
+ */
+let accepted = false;
 const listeners = new Set<() => void>();
 
 const notify = () => {
@@ -41,13 +50,19 @@ export function isUpdateReady(): boolean {
 
 /** Take the waiting update now. Reloads the page, so only call it deliberately. */
 export async function applyUpdate(): Promise<boolean> {
-  if (!applier) return false;
+  if (!applier || accepted) return false;
+  accepted = true;
   const apply = applier;
   applier = null;
   ready = false;
   notify();
   await apply();
   return true;
+}
+
+/** Whether an update has already been accepted this page life. */
+export function isUpdateAccepted(): boolean {
+  return accepted;
 }
 
 const subscribe = (listener: () => void) => {
@@ -75,5 +90,6 @@ export function mayOfferUpdate(screen: string, updateReady: boolean): boolean {
 export function resetUpdateState(): void {
   applier = null;
   ready = false;
+  accepted = false;
   notify();
 }

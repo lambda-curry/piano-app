@@ -66,6 +66,25 @@
   /* Hands come off the keys to hit these, and the device is at arm's length. */
   --hit-target: 44px;
 
+  /* ---- Safe areas -------------------------------------------------------- */
+  /*
+   * The notch, the rounded corners and the home indicator, as four numbers.
+   *
+   * Declared once here rather than reached for with env() at each use, for two
+   * reasons. Components then depend on a token like any other, so a surface that
+   * must clear the hardware says so in the same vocabulary as everything else.
+   * And a test can set these to a phone's real insets and assert against them —
+   * env() reports zero in a headless browser with no notch to report, which
+   * would make every such assertion pass for the wrong reason.
+   *
+   * The fallback is what a device without insets reports anyway; it is there for
+   * browsers that do not know env() at all.
+   */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   /* ---- Motion ----------------------------------------------------------- */
   --dur-fast: 120ms;
   --dur-base: 200ms;

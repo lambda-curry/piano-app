@@ -18,6 +18,8 @@ import { updateAvailable } from './update';
  * has actually taken control. Reloading any earlier serves the old bundle again
  * — which is the trap that had a fix looking like it had not worked.
  */
+let reloading = false;
+
 function offer(worker: ServiceWorker): void {
   updateAvailable(
     () =>
@@ -25,6 +27,11 @@ function offer(worker: ServiceWorker): void {
         navigator.serviceWorker.addEventListener(
           'controllerchange',
           () => {
+            // clientsClaim means a newly activated worker claims every open tab,
+            // so this can arrive more than once and from a tab that did not ask.
+            // Reload exactly once.
+            if (reloading) return resolve();
+            reloading = true;
             location.reload();
             resolve();
           },

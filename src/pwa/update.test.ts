@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyUpdate,
+  isUpdateAccepted,
   isUpdateReady,
   mayOfferUpdate,
   resetUpdateState,
@@ -76,5 +77,40 @@ describe('when it may be offered', () => {
     updateAvailable(vi.fn());
     expect(mayOfferUpdate('practice', isUpdateReady())).toBe(false);
     expect(mayOfferUpdate('shelf', isUpdateReady())).toBe(true);
+  });
+});
+
+describe('accepting it', () => {
+  it('activates the waiting worker exactly once', async () => {
+    // The applier is what posts SKIP_WAITING and reloads. Running it twice
+    // reloads twice — the second landing on whatever the first was doing.
+    const apply = vi.fn();
+    updateAvailable(apply);
+
+    await Promise.all([applyUpdate(), applyUpdate(), applyUpdate()]);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(isUpdateAccepted()).toBe(true);
+  });
+
+  it('ignores another update arriving after one was accepted', async () => {
+    // A second worker can install while the reload is in flight. Taking it too
+    // would reload again, out from under the first.
+    const first = vi.fn();
+    updateAvailable(first);
+    await applyUpdate();
+
+    const second = vi.fn();
+    updateAvailable(second);
+    expect(await applyUpdate()).toBe(false);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it('stops offering itself the moment it is accepted', async () => {
+    updateAvailable(vi.fn());
+    const pending = applyUpdate();
+    // Read before awaiting: the banner must not survive into the reload.
+    expect(mayOfferUpdate('shelf', isUpdateReady())).toBe(false);
+    await pending;
   });
 });
