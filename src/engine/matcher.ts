@@ -330,6 +330,19 @@ export class Matcher {
     if (pitch < this.reach[0] || pitch > this.reach[1]) return null;
 
     this.wrongThisStep.push(pitch);
+
+    // Wait mode waits — a wrong note is information, not progress.
+    //
+    // Advancing here skipped the note outright, so she never got to play the one
+    // she was being scored on, and it was the last way a room could walk the
+    // score: singing at the phone landed pitches inside the piece's range eight
+    // times in 25 seconds and every one stepped the cursor forward.
+    //
+    // Moving on is still easy, it just has to be *her* doing it: play the next
+    // note and the resync picks it up. That is the real signal that she has left
+    // this one behind, where a wrong note only ever meant she was still on it.
+    if (this.opts.mode === 'wait') return null;
+
     return this.completeStep('wrong', now);
   }
 

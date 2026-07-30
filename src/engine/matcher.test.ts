@@ -185,49 +185,75 @@ describe('recovering from mistakes', () => {
     expect(r.outcome).toBe('wrong');
   });
 
-  it('an identified wrong pitch advances rather than blocking', () => {
+  it('an identified wrong pitch holds the note rather than skipping it', () => {
+    // Wait mode waits. Advancing here meant she never got to play the note she
+    // was being scored on, and it was how a room walked the score: singing at
+    // the phone put pitches inside the piece's range eight times in 25 seconds.
     const m = new Matcher(steps([[60], [62], [64]]));
     m.start(0);
 
-    const r = m.observeWrong(61, 100);
-    expect(r?.outcome).toBe('wrong');
-    // The music keeps moving at her pace rather than stopping on a mistake.
-    expect(m.currentIndex).toBe(1);
+    expect(m.observeWrong(61, 100)).toBeNull();
+    expect(m.currentIndex).toBe(0);
   });
 
-  it('upgrades a fumble to corrected when she goes back and fixes it', () => {
+  it('records the fumble even though it did not advance', () => {
     const m = new Matcher(steps([[60], [62], [64]]));
     m.start(0);
 
-    m.observeWrong(61, 100); // fumbled step 0, moved on
-    expect(m.allResults[0].outcome).toBe('wrong');
-
-    play(m, 60, 400); // went back and played what step 0 wanted
-    expect(m.allResults[0].outcome).toBe('corrected');
-    // Repairing the past must not move the cursor, which is still on step 1.
-    expect(m.currentIndex).toBe(1);
+    m.observeWrong(61, 100);
+    const [r] = play(m, 60, 300);
+    expect(r.outcome).toBe('wrong');
   });
 
-  it('does not treat a correction as another wrong note', () => {
-    // Otherwise a fumble would cascade: wrong advances, the correction is then
-    // wrong for the *next* step, and one slip walks the cursor down the piece.
-    const m = new Matcher(steps([[60], [62], [64], [65]]));
+  it('moves on when she plays the next note instead', () => {
+    // The escape hatch, and the only thing that should count as leaving a note
+    // behind: she played the *next* one, which a wrong note never implied.
+    const m = new Matcher(steps([[60], [62], [64]]), { resyncAfterMs: 1000 });
     m.start(0);
 
     m.observeWrong(61, 100);
-    expect(m.currentIndex).toBe(1);
+    expect(m.currentIndex).toBe(0);
 
-    m.observeWrong(60, 300); // the correction, arriving via the wrong-note path
-    expect(m.currentIndex).toBe(1);
+    play(m, 62, 4000);
+    expect(m.currentIndex).toBe(2);
+    expect(m.allResults.map((r) => r.outcome)).toEqual(['missed', 'correct']);
+  });
+
+  it('upgrades a skipped note to corrected when she goes back and fixes it', () => {
+    // Still reachable, just no longer via a wrong note: a note left behind by a
+    // resync is open to being repaired.
+    const m = new Matcher(steps([[60], [62], [64]]), { resyncAfterMs: 1000 });
+    m.start(0);
+
+    play(m, 62, 4000); // skipped ahead; step 0 is left missed
+    expect(m.allResults[0].outcome).toBe('missed');
+
+    play(m, 60, 5000); // went back and played what step 0 wanted
+    expect(m.allResults[0].outcome).toBe('corrected');
+    // Repairing the past must not move the cursor.
+    expect(m.currentIndex).toBe(2);
+  });
+
+  it('does not treat a repair as another wrong note', () => {
+    // Otherwise a skip would cascade: the note she goes back for reads as wrong
+    // for wherever the cursor now is, and one slip walks down the piece.
+    const m = new Matcher(steps([[60], [62], [64], [65]]), { resyncAfterMs: 1000 });
+    m.start(0);
+
+    play(m, 62, 4000);
+    expect(m.currentIndex).toBe(2);
+
+    m.observeWrong(60, 5000); // the repair, arriving via the wrong-note path
+    expect(m.currentIndex).toBe(2);
     expect(m.allResults[0].outcome).toBe('corrected');
   });
 
-  it('leaves a fumble red when it is never fixed', () => {
-    const m = new Matcher(steps([[60], [62]]));
+  it('leaves a skipped note red when it is never fixed', () => {
+    const m = new Matcher(steps([[60], [62]]), { resyncAfterMs: 1000 });
     m.start(0);
     m.observeWrong(61, 100);
-    play(m, 62, 300);
-    expect(m.allResults[0].outcome).toBe('wrong');
+    play(m, 62, 4000);
+    expect(m.allResults[0].outcome).toBe('missed');
   });
 
   it('ignores a wrong report that names the expected pitch', () => {
@@ -409,9 +435,9 @@ describe('resyncing when a detection is dropped', () => {
     expect(m.allResults).toEqual([]);
   });
 
-  it('still counts a wrong note within reach of the piece', () => {
+  it('still records a wrong note within reach of the piece', () => {
     // The other half: a genuine misread is a neighbouring key, and that has to
-    // keep advancing — it is how a fumble gets recorded and later corrected.
+    // keep counting against the grade even though it no longer advances.
     const steps = Array.from({ length: 8 }, (_, i) => ({
       index: i,
       pitches: [64 + (i % 5)],
@@ -422,9 +448,9 @@ describe('resyncing when a detection is dropped', () => {
     m.start(0);
 
     m.observeWrong(63, 100);
+    const [r] = m.observe([{ pitch: 64, at: 200, confidence: 0.9 }], 200);
 
-    expect(m.currentIndex).toBe(1);
-    expect(m.allResults.map((r) => r.outcome)).toEqual(['wrong']);
+    expect(r.outcome).toBe('wrong');
   });
 
   it('does not let sustained noise walk the score to the end', () => {
