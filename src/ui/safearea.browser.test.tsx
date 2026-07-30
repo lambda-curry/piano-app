@@ -19,6 +19,7 @@ import { Screen } from './kit/Screen';
 import { Panel } from './kit/Panel';
 import { Button } from './kit/Button';
 import { UpdateBanner } from './UpdateBanner';
+import { ShelfScreen } from './ShelfScreen';
 import { resetUpdateState, updateAvailable } from '../pwa/update';
 import { applyTheme } from '../design/theme';
 import '../design/app.css';
@@ -222,6 +223,66 @@ for (const [name, insets] of [
     });
   });
 }
+
+describe('the shelf header, installed on an iPhone in portrait', () => {
+  // The reported bug, as its own case. This screen carried an inline copy of
+  // the page shell from before the shell existed — `pt-5`, bottom inset only —
+  // so it was the single page that never picked up the top inset, and "Practice"
+  // and "Progress" sat behind the status bar on an installed phone.
+  //
+  // The real screen, not a stand-in for its header. A model would have gone on
+  // passing after a revert, because the bug was never in the shell — it was that
+  // this page did not use it.
+  const noop = () => {};
+  const header = <ShelfScreen onPick={noop} onLibrary={noop} onProgress={noop} onChanged={noop} />;
+
+  it('puts the title clear of the status bar, not merely level with it', () => {
+    apply(PORTRAIT);
+    render(header);
+
+    const title = host.querySelector('h1')!;
+    const top = box(title).top - box(host).top;
+    expect(top).toBeGreaterThanOrEqual(PORTRAIT.top);
+    // Clear of it, not touching: text flush against the status bar reads as a
+    // rendering fault even when technically outside the inset.
+    expect(top).toBeGreaterThan(PORTRAIT.top + 8);
+  });
+
+  it('puts the Progress action clear of the status bar too', () => {
+    apply(PORTRAIT);
+    render(header);
+
+    const action = [...host.querySelectorAll('button')].find((b) =>
+      /progress/i.test(b.textContent ?? ''),
+    )!;
+    const top = box(action).top - box(host).top;
+    expect(top).toBeGreaterThanOrEqual(PORTRAIT.top);
+    expect(top).toBeGreaterThan(PORTRAIT.top + 4);
+  });
+
+  it('keeps the right-edge action inside the usable viewport', () => {
+    apply(PORTRAIT);
+    render(header);
+
+    const action = [...host.querySelectorAll('button')].find((b) =>
+      /progress/i.test(b.textContent ?? ''),
+    )!;
+    expectInside(action, PORTRAIT, 'progress action');
+    expect(box(action).height).toBeGreaterThanOrEqual(MIN_TARGET);
+  });
+
+  it('still fills the width where there is no inset, so desktop is unchanged', () => {
+    // Android and desktop report zero here. The header must not gain a gap it
+    // has no reason for.
+    const NONE = { ...PORTRAIT, top: 0, bottom: 0 };
+    apply(NONE);
+    render(header);
+
+    const top = box(host.querySelector('h1')!).top - box(host).top;
+    // Only the shell's own padding, nothing added for hardware that isn't there.
+    expect(top).toBeLessThan(40);
+  });
+});
 
 describe('with no insets at all', () => {
   const NONE = { width: 390, height: 844, top: 0, right: 0, bottom: 0, left: 0 };

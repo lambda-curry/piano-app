@@ -22,7 +22,7 @@ const LEVEL_NAMES: Record<number, string> = {
   3: 'Both hands',
   4: 'Stretching',
 };
-import { Button, PieceRow, Section } from './kit';
+import { Button, PieceRow, Screen, Section } from './kit';
 
 interface Props {
   onPick: (piece: PlayablePiece) => void;
@@ -69,14 +69,21 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props)
   }, [owned]);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      <header className="mb-5 flex items-center justify-between">
-        <h1 className="font-title text-2xl tracking-tight">Practice</h1>
+    // The shared shell, not a copy of it.
+    //
+    // This screen carried its own inline version — `pt-5` with a bottom-only
+    // inset — from before the shell existed. So it was the one page that never
+    // picked up the top inset, and on an installed iPhone the title and the way
+    // through to Progress sat behind the status bar. Everything else already
+    // routed through Screen and was already correct.
+    <Screen
+      title="Practice"
+      action={
         <Button variant="quiet" onClick={onProgress}>
           Progress
         </Button>
-      </header>
-
+      }
+    >
       {items.length === 0 && (
         <section className="flex flex-col gap-3">
           <p className="font-title text-sm text-ink-muted">
@@ -180,6 +187,6 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props)
           Your library
         </Button>
       )}
-    </div>
+    </Screen>
   );
 }
