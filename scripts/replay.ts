@@ -96,7 +96,7 @@ const steps = playable.map((s) => ({
 const mic = new Mic(AUDIO_N_SAMPLES);
 let clock = 0;
 
-const hits: { pitch: number; atMs: number }[] = [];
+const hits: { pitch: number; atMs: number; ratio: number; rise: number; rival: number }[] = [];
 const wrongs: { pitch: number; atMs: number }[] = [];
 let extraOnsets = 0;
 
@@ -105,7 +105,16 @@ const matcher = new Matcher(steps, { mode: meta.mode as Mode });
 const listener = new Listener(
   {
     onNotes: (notes: PlayedNote[]) => {
-      for (const n of notes) hits.push({ pitch: n.pitch, atMs: clock });
+      for (const n of notes) {
+        const st = listener.stats.find((x) => x.midi === n.pitch);
+        hits.push({
+          pitch: n.pitch,
+          atMs: clock,
+          ratio: st ? st.score / st.total : 0,
+          rise: st ? st.score / Math.max(st.floor, 1e-9) : 0,
+          rival: st ? st.rival / Math.max(st.score, 1e-9) : 0,
+        });
+      }
       matcher.observe(
         notes.map((n) => ({ ...n, at: clock })),
         clock,
@@ -193,6 +202,12 @@ if (live.length !== hits.length) {
       'recorded run differs — device cadence, or code that has changed since)',
   );
 }
+
+console.log('\nevidence per accepted note (share of spectrum · rise over floor · rival ratio):');
+for (const h of hits)
+  console.log(
+    `  ${(h.atMs / 1000).toFixed(2)}s ${name(h.pitch).padEnd(4)} share ${(h.ratio * 100).toFixed(1)}%  rise ${h.rise.toFixed(1)}x  rival ${h.rival.toFixed(2)}`,
+  );
 
 console.log('\nfirst 12 detections:');
 for (const h of hits.slice(0, 12))

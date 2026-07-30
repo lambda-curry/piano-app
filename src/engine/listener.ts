@@ -126,6 +126,11 @@ export class Listener {
 
   private readonly now: () => number;
 
+  /** Per-pitch evidence from the last analysed frame, for offline tuning. */
+  get stats() {
+    return this.lite.lastStats;
+  }
+
   get sampleRate(): number {
     return this.mic.sampleRate;
   }

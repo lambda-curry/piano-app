@@ -23,6 +23,33 @@ const PITCH_HISTORY = 8;
 const PITCH_RISE = 2.4;
 
 /**
+ * How much of the frame's energy a struck note has to account for.
+ *
+ * Not a noise gate. Nothing here looks at loudness, so a quiet note in a quiet
+ * room passes as easily as a loud one — the three times a level threshold was
+ * added to this app it swallowed real notes, and this is deliberately not that.
+ * It asks a different question: of everything sounding right now, how much of it
+ * is *this pitch*. That is what separates a string from a voice. A voice near E3
+ * puts its second harmonic exactly on E4, satisfying every per-pitch test there
+ * was, but it never dominates a frame the way a struck string does.
+ *
+ * Tuned against recorded sessions rather than guessed: 60 real notes across two
+ * takes, and a take of nothing but talking in a loud room. Real notes ran
+ * 2.3-8.4% of the frame; talking never passed 2.4%. The bands touch, so a single
+ * cut would cost real notes — but the two lowest real notes cleared 9.5x and
+ * 24.4x over their own floor where noise at the same share sat at 2.5x and 4.3x,
+ * so a decisive rise earns a lower bar.
+ *
+ * At these values the talking take yields nothing at all and both playing takes
+ * still find 30/30, with inter-note gaps unchanged to the millisecond — a
+ * rejected frame doesn't lose the note, because the string is still ringing when
+ * the next frame arrives.
+ */
+const MIN_SHARE = 0.04;
+const CLEAR_SHARE = 0.028;
+const DECISIVE_RISE = 15;
+
+/**
  * How much stronger a nearby pitch must be before it's treated as the real
  * source of the energy. Above 1 so a genuine note isn't rejected by its own
  * leakage into a neighbour.
@@ -191,6 +218,9 @@ export class LiteDetector {
    * eighth, then stalled. Watching each expected pitch against its own recent
    * floor is immune to that, because a different note's attack cannot move it.
    */
+  /** Per-pitch evidence from the last verify(), for offline tuning. */
+  lastStats: { midi: number; score: number; total: number; floor: number; rival: number }[] = [];
+
   verify(
     samples: Float32Array,
     expected: number[],
@@ -274,6 +304,7 @@ export class LiteDetector {
       return score;
     };
 
+    this.lastStats = [];
     for (const midi of expected) {
       const score = salience(midi);
       this.lastSalience.set(midi, score);
@@ -292,8 +323,12 @@ export class LiteDetector {
       // otherwise a pitch that is already ringing fires the instant it becomes
       // the expected note.
       if (history.length <= 2 || total <= 1e-3) continue;
-      if (score <= total * 0.018) continue;
       if (score < floor * PITCH_RISE) continue;
+
+      const share = score / total;
+      const rise = score / Math.max(floor, 1e-9);
+      if (share < CLEAR_SHARE) continue;
+      if (share < MIN_SHARE && rise < DECISIVE_RISE) continue;
 
       // Reject when a nearby pitch explains the energy better.
       //
@@ -310,6 +345,13 @@ export class LiteDetector {
       });
       if (explained) continue;
 
+      this.lastStats.push({
+        midi,
+        score,
+        total,
+        floor,
+        rival: Math.max(...[-24, -12, -2, -1, 1, 2].map((o) => salience(midi + o))),
+      });
       present.push(midi);
     }
 
