@@ -6,9 +6,9 @@
 // below; anything learned settles at the bottom, kept rather than hidden so
 // there is visible evidence of progress.
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { removeFromShelf, shelfProgress, useShelf } from '../progress/shelf';
-import { acknowledgeRescore, rescoredFromV1, resetPiece } from '../progress/store';
+import { resetPiece } from '../progress/store';
 import { rungLabel } from '../progress/scoring';
 import { timeAgo } from '../progress/when';
 import type { PlayablePiece } from '../score/piece';
@@ -34,7 +34,6 @@ interface Props {
 export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props) {
   // Read once on mount: a shelf that appears to have emptied itself overnight
   // costs more trust than the new score can earn back.
-  const [rescored, setRescored] = useState(rescoredFromV1);
 
   const owned = usePieces();
   const shelf = useShelf();
@@ -77,25 +76,6 @@ export function ShelfScreen({ onPick, onLibrary, onProgress, onChanged }: Props)
           Progress
         </Button>
       </header>
-
-      {rescored && (
-        <div className="mb-5 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3">
-          <p className="mb-3 font-title text-sm text-ink">
-            Scoring changed: a piece's score is now how much of it you can play up to speed, over
-            the whole piece. Old scores couldn't be converted, so pieces re-score from your next
-            play.
-          </p>
-          <Button
-            size="sm"
-            onClick={() => {
-              acknowledgeRescore();
-              setRescored(false);
-            }}
-          >
-            Got it
-          </Button>
-        </div>
-      )}
 
       {items.length === 0 && (
         <section className="flex flex-col gap-3">

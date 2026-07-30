@@ -96,32 +96,6 @@ const blankNote = (): NoteStat => ({
 });
 
 /**
- * True when a v1 store was carried over and its piece scores were dropped.
- *
- * The app should say so rather than let months of practice appear to vanish
- * overnight — silently blanking someone's shelf is how you lose their trust in
- * the number you just replaced it with.
- */
-export function rescoredFromV1(): boolean {
-  try {
-    return localStorage.getItem(RESCORED) === '1';
-  } catch {
-    return false;
-  }
-}
-
-const RESCORED = 'piano-app.rescored.v2';
-
-/** Stop explaining the rescore once it has been read. */
-export function acknowledgeRescore(): void {
-  try {
-    localStorage.removeItem(RESCORED);
-  } catch {
-    // Nothing to do; the notice simply shows again next time.
-  }
-}
-
-/**
  * Bring a v1 store forward.
  *
  * Per-pitch statistics survive: they are pooled across the whole repertoire and
@@ -145,7 +119,6 @@ function migrateV1(): ProgressData | null {
   for (const note of Object.values(data.notes)) note.corrected ??= 0;
 
   save(data);
-  localStorage.setItem(RESCORED, '1');
   localStorage.removeItem(KEY_V1);
   return data;
 }

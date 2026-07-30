@@ -4,7 +4,6 @@ import {
   importBackup,
   load,
   recordSession,
-  rescoredFromV1,
   reset,
   resetPiece,
   scoreOf,
@@ -252,16 +251,6 @@ describe('migrating from v1', () => {
     // is nothing to rebuild the new score from.
     writeV1();
     expect(load().pieces.twinkle).toBeUndefined();
-  });
-
-  it('says so, rather than letting a shelf appear to empty itself', () => {
-    writeV1();
-    load();
-    expect(rescoredFromV1()).toBe(true);
-  });
-
-  it('reports nothing to explain when there was no old store', () => {
-    expect(rescoredFromV1()).toBe(false);
   });
 });
 
