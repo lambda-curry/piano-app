@@ -163,9 +163,15 @@ for (const [name, insets] of [
     });
 
     it('keeps a panel of controls off the home indicator', () => {
+      // Rail posture, not bottom-sheet: the `landscape:` variant keys off the
+      // *window* aspect ratio, and the suite's window is landscape throughout,
+      // so a Panel rendered inside a portrait-shaped box still gets rail
+      // styling. Simulating a viewport with a box cannot change that — what it
+      // can do is feed in each orientation's insets, which is the part these
+      // assertions are about.
       apply(insets);
       render(
-        <div style={{ display: 'flex', height: '100%', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', height: '100%', flexDirection: 'row' }}>
           <div style={{ flex: 1 }} />
           <Panel>
             <Button data-testid="start">Start</Button>
@@ -174,6 +180,32 @@ for (const [name, insets] of [
       );
 
       expectInside(host.querySelector('[data-testid="start"]')!, insets, 'panel button');
+    });
+
+    it('keeps a head row that will not shrink inside the panel', () => {
+      // The rail head is title + handle, marked shrink-0 so the controls stay
+      // legible. Padding the rail by the inset without widening it took the
+      // inset out of the content box instead, and the handle overflowed back
+      // under the notch — caught on the live app, not by the case above, which
+      // uses a child narrow enough to fit either way.
+      apply(insets);
+      render(
+        <div style={{ display: 'flex', height: '100%', flexDirection: 'row' }}>
+          <div style={{ flex: 1 }} />
+          <Panel>
+            <div className="flex items-center justify-between gap-2">
+              <strong className="truncate">A Long Piece Title That Runs On</strong>
+              <div className="flex shrink-0 items-center">
+                <Button variant="quiet" data-testid="rail-handle">
+                  Library
+                </Button>
+              </div>
+            </div>
+          </Panel>
+        </div>,
+      );
+
+      expectInside(host.querySelector('[data-testid="rail-handle"]')!, insets, 'rail handle');
     });
 
     it('keeps the update offer inside the safe area', () => {

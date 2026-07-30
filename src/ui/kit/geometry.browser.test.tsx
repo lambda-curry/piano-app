@@ -127,7 +127,7 @@ describe('the practice rail', () => {
     // than the rail at *both* ends and the overflow could not be scrolled to, so
     // Start was simply gone. Below the fold is fine; unreachable is not.
     render(<FullRail />);
-    const rail = host.querySelector('.landscape\\:w-59') as HTMLElement;
+    const rail = host.querySelector('[data-panel]') as HTMLElement;
     rail.scrollTop = rail.scrollHeight;
 
     const box = named('Start').getBoundingClientRect();
@@ -139,7 +139,7 @@ describe('the practice rail', () => {
     // `safe center` is what makes this true: plain centring pushes the first
     // control above the scroll origin, where nothing can bring it back.
     render(<FullRail />);
-    const rail = host.querySelector('.landscape\\:w-59') as HTMLElement;
+    const rail = host.querySelector('[data-panel]') as HTMLElement;
     rail.scrollTop = 0;
 
     const first = group('Mode').getBoundingClientRect();
