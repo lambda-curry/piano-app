@@ -130,6 +130,46 @@ comfortable to use with a thumb.
    reachable: the layout uses `dvh`, which tracks the visible viewport, where
    `100vh` is the largest it ever gets.
 
+## Microphone startup, and getting it back
+
+The installed app and the Safari tab keep **separate** microphone permissions
+for the same site. Granting it in Safari does nothing for the installed app, and
+an install can be sitting on a refusal made months ago in a single tap.
+
+Starting is now three bounded steps rather than one open-ended one, so a failure
+says which:
+
+- **"Waiting for microphone…"** — the permission request is out. On a first run
+  this is where iOS shows its prompt.
+- **"Starting audio…"** — permission is in; the audio clock and the capture
+  worklet are coming up.
+- An error with **Try again** — one of those did not finish. Retrying is a tap of
+  its own on purpose: iOS grants both the microphone and the audio clock against
+  a user gesture, so a retry the app started by itself would fail exactly where
+  the first attempt did.
+
+**To check it:**
+
+1. Install fresh, open a piece, press Start. Expect the system prompt, then the
+   level meter moving. Neither wording should persist for more than a few
+   seconds after you answer.
+2. Refuse the prompt. Expect a specific message and a **Try again** button — not
+   a spinner, and not silence.
+3. Force-quit the app while "Waiting for microphone…" is showing, reopen, and
+   start again. It must ask cleanly rather than inheriting the abandoned attempt.
+4. Background the app mid-session for a minute, return, and start a new run. A
+   stale track or a suspended context from before must not stall it.
+
+**If it is stuck refused**, in rough order of how disruptive they are:
+
+- Look for the installed app in **Settings** — recent iOS lists installed web
+  apps there with their own Microphone toggle.
+- Otherwise **remove it from the Home Screen and add it again**. This resets the
+  install's permissions. It also clears its storage, so export progress first
+  (Progress → Export).
+- In Safari the equivalent is **Settings → Safari → Advanced → Website Data**,
+  but note again that this does not touch the installed app's permission.
+
 ## Live update, end to end
 
 The one behaviour that cannot be checked without two builds. Do this against the

@@ -80,6 +80,7 @@ export function PracticeScreen({ piece, onExit }: Props) {
   // to practise; the session decides what happened.
   const {
     phase,
+    armStep,
     setPhase,
     timeline,
     onTimelineReady,
@@ -308,8 +309,16 @@ export function PracticeScreen({ piece, onExit }: Props) {
       </div>
 
       {error && (
-        <div className="m-3 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3 font-title text-sm text-fumbled">
-          {error}
+        <div className="m-3 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3">
+          <p className="font-title text-sm text-fumbled">{error}</p>
+          {/* Retrying has to be a tap of its own. iOS grants the microphone and
+              the audio clock against a user gesture, so a retry the app starts
+              by itself would fail exactly where the first attempt did. */}
+          {phase === 'setup' && (
+            <Button className="mt-2" onClick={begin} disabled={!timeline}>
+              Try again
+            </Button>
+          )}
         </div>
       )}
 
@@ -550,7 +559,21 @@ export function PracticeScreen({ piece, onExit }: Props) {
 
       {phase === 'arming' && (
         <Panel>
-          <p className="font-title text-sm text-ink-muted">Starting microphone…</p>
+          {/* Which step, not just "starting".
+              //
+              This said "Starting microphone…" and, on an installed iPhone, said
+              it forever — the same words whether it was waiting on a permission
+              dialog or on an audio graph that would never come up. Each step
+              now names itself, and every one of them is bounded, so the wait
+              always ends in something. */}
+          <p className="font-title text-sm text-ink-muted">
+            {armStep === 'initialising' ? 'Starting audio…' : 'Waiting for microphone…'}
+          </p>
+          {armStep === 'permission' && (
+            <p className="font-label text-2xs tracking-wide text-ink-faint">
+              Allow the microphone if you are asked
+            </p>
+          )}
           {/* A live level bar, not a spinner: it answers the question actually
               being asked, which is whether the mic can hear the room at all. */}
           <Meter value={Math.min(1, level * 4)} />

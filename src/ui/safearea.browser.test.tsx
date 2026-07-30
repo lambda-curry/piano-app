@@ -284,6 +284,22 @@ describe('the shelf header, installed on an iPhone in portrait', () => {
   });
 });
 
+describe('recovering from a failed start', () => {
+  it('gives the retry a full-size target', () => {
+    // It is the only way out of a failed start, and it is pressed on a phone
+    // that has just done nothing for thirty seconds.
+    apply(PORTRAIT);
+    render(
+      <Screen title="Practice" action={<Button variant="quiet">Progress</Button>}>
+        <Button data-testid="retry">Try again</Button>
+      </Screen>,
+    );
+
+    const r = box(host.querySelector('[data-testid="retry"]')!);
+    expect(r.height).toBeGreaterThanOrEqual(MIN_TARGET);
+  });
+});
+
 describe('with no insets at all', () => {
   const NONE = { width: 390, height: 844, top: 0, right: 0, bottom: 0, left: 0 };
 

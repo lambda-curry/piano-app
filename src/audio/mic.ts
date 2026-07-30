@@ -10,6 +10,39 @@ import { AUDIO_SAMPLE_RATE } from './constants';
 /** Why the microphone is unreachable before we even ask for it. */
 export type MicBlock = 'insecure' | 'unsupported';
 
+/** Which step of starting up was still pending when time ran out. */
+export type MicStep = 'permission' | 'initialising';
+
+export class MicTimeout extends Error {
+  constructor(readonly step: MicStep) {
+    super(`microphone timed out while ${step}`);
+    this.name = 'MicTimeout';
+  }
+}
+
+/**
+ * How long each step may take before it is treated as hung.
+ *
+ * Permission is generous because a person is in the loop: iOS shows a prompt and
+ * someone has to read it. The rest has no human in it — a context that has not
+ * resumed and a worklet that has not loaded within a few seconds are not slow,
+ * they are stuck, and on an installed iPhone they stayed stuck forever behind
+ * "Starting microphone…".
+ */
+const PERMISSION_TIMEOUT_MS = 30_000;
+const INIT_TIMEOUT_MS = 8_000;
+
+/** Reject if the promise has not settled in time; never leaves a dangling timer. */
+function withTimeout<T>(promise: Promise<T>, ms: number, step: MicStep): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new MicTimeout(step)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer)) as Promise<T>;
+}
+
 export class MicUnavailable extends Error {
   constructor(readonly reason: MicBlock) {
     super(`microphone unavailable: ${reason}`);
@@ -106,27 +139,59 @@ export class Mic {
     return this.filled >= n;
   }
 
-  async start(): Promise<void> {
+  /**
+   * Open the microphone.
+   *
+   * Order matters, and it is not the obvious one. The AudioContext is created
+   * and resumed *before* the permission prompt, because both need the user
+   * activation from the tap that got here — and awaiting getUserMedia spends it.
+   * With the context created afterwards, resume() never settled in an installed
+   * iPhone PWA and the screen sat on "Starting microphone…" indefinitely. A
+   * Safari tab is more forgiving, which is exactly why this only showed up once
+   * the app was installed.
+   *
+   * The worklet fetch starts here too rather than later: it is independent of
+   * the permission answer, so there is no reason to serialise a network round
+   * trip behind a human reading a dialog.
+   */
+  async start(onStep?: (step: MicStep) => void): Promise<void> {
     const blocked = micBlocked();
     if (blocked) throw new MicUnavailable(blocked);
 
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        // All three would fight a piano: AGC pumps dynamics, NS treats sustained
-        // tones as noise, AEC can gate the signal entirely.
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
+    const ctx = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE });
+    this.ctx = ctx;
 
-    this.ctx = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE });
-    // iOS starts contexts suspended even when created inside a gesture handler.
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
-    await this.ctx.audioWorklet.addModule('/capture-worklet.js');
+    // iOS starts contexts suspended even when created inside a gesture handler,
+    // and only a gesture may resume one. Kicked off now, awaited below.
+    const resumed = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
+    const worklet = ctx.audioWorklet.addModule('/capture-worklet.js');
+    // Marked handled so that a permission refusal — which returns before either
+    // of these — does not surface them as unhandled rejections. Awaiting them
+    // below still throws.
+    resumed.catch(() => {});
+    worklet.catch(() => {});
 
-    const source = this.ctx.createMediaStreamSource(this.stream);
-    const node = new AudioWorkletNode(this.ctx, 'capture');
+    onStep?.('permission');
+    this.stream = await withTimeout(
+      navigator.mediaDevices.getUserMedia({
+        audio: {
+          // All three would fight a piano: AGC pumps dynamics, NS treats
+          // sustained tones as noise, AEC can gate the signal entirely.
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      }),
+      PERMISSION_TIMEOUT_MS,
+      'permission',
+    );
+
+    onStep?.('initialising');
+    await withTimeout(resumed, INIT_TIMEOUT_MS, 'initialising');
+    await withTimeout(worklet, INIT_TIMEOUT_MS, 'initialising');
+
+    const source = ctx.createMediaStreamSource(this.stream);
+    const node = new AudioWorkletNode(ctx, 'capture');
     node.port.onmessage = (e) => this.write(e.data as Float32Array);
 
     // Motors, HVAC and traffic live below the piano's useful range; a steep
@@ -149,13 +214,30 @@ export class Mic {
     node.connect(silent).connect(this.ctx.destination);
   }
 
+  /**
+   * Release everything, so a retry starts from nothing.
+   *
+   * A half-open attempt leaves a live track and a context that was never
+   * resumed; starting again on top of those is how a retry inherits the failure
+   * it was meant to escape. Ordered so the tracks stop — which is what turns the
+   * recording indicator off — even if closing the context hangs.
+   */
   async stop(): Promise<void> {
     this.stream?.getTracks().forEach((t) => t.stop());
-    await this.ctx?.close();
-    this.ctx = null;
     this.stream = null;
+
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.highpass = null;
     this.filled = 0;
     this.writeIdx = 0;
+    this.written = 0;
+
+    if (ctx && ctx.state !== 'closed') {
+      // close() has been seen to hang on a context that never resumed; a stuck
+      // teardown must not be able to block the retry that follows it.
+      await Promise.race([ctx.close().catch(() => {}), new Promise((r) => setTimeout(r, 2_000))]);
+    }
   }
 
   private write(chunk: Float32Array): void {

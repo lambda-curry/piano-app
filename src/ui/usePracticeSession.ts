@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Listener } from '../engine/listener';
-import { micHelp, MicUnavailable } from '../audio/mic';
+import { micHelp, MicTimeout, MicUnavailable, type MicStep } from '../audio/mic';
 import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine/matcher';
 import { load, recordSession } from '../progress/store';
 import { addToShelf } from '../progress/shelf';
@@ -60,6 +60,11 @@ export function usePracticeSession({
   recordOn,
 }: Options) {
   const [phase, setPhase] = useState<Phase>('setup');
+  /**
+   * Which part of starting up is outstanding, so "Starting microphone…" can say
+   * what it is actually waiting for — and, when it gives up, say that too.
+   */
+  const [armStep, setArmStep] = useState<MicStep | null>(null);
   const [timeline, setTimeline] = useState<ScoreTimeline | null>(null);
   const [cursorStep, setCursorStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -307,7 +312,7 @@ export function usePracticeSession({
           },
           onError: (err) => setError(String(err)),
         });
-        await l.start();
+        await l.start(setArmStep);
         listener.current = l;
 
         if (recordOn) {
@@ -356,12 +361,22 @@ export function usePracticeSession({
       }
     } catch (err) {
       setPhase('setup');
+      // Whatever went wrong, nothing is half-open by the time this returns:
+      // a live track or an unresumed context would otherwise be inherited by
+      // the retry and fail it the same way.
+      await listener.current?.stop().catch(() => {});
+      listener.current = null;
+
       setError(
         err instanceof MicUnavailable
           ? micHelp(err.reason)
-          : err instanceof DOMException && err.name === 'NotAllowedError'
-            ? 'Microphone permission denied. Allow the mic and try again.'
-            : String(err),
+          : err instanceof MicTimeout
+            ? err.step === 'permission'
+              ? 'No answer to the microphone request. If no prompt appeared, the app may already have been refused the microphone — check Settings, then try again.'
+              : 'The audio system did not finish starting. Try again.'
+            : err instanceof DOMException && err.name === 'NotAllowedError'
+              ? 'Microphone permission denied. Allow the mic and try again.'
+              : String(err),
       );
     }
   }, [timeline, mode, handleNotes, makeMatcher, runLoop, recordOn, wrongNote]);
@@ -440,6 +455,7 @@ export function usePracticeSession({
   return {
     phase,
     setPhase,
+    armStep,
     timeline,
     onTimelineReady,
     cursorStep,

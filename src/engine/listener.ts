@@ -20,7 +20,7 @@
 
 import { AUDIO_N_SAMPLES, AUDIO_SAMPLE_RATE } from '../audio/constants';
 import { LiteDetector } from '../audio/lite';
-import { Mic } from '../audio/mic';
+import { Mic, type MicStep } from '../audio/mic';
 import type { PlayedNote } from './matcher';
 
 /** Poll cadence. Fast enough that the limiting factor is the audio, not us. */
@@ -144,10 +144,11 @@ export class Listener {
     this.mic.onCapture = fn;
   }
 
-  async start(): Promise<void> {
+  async start(onStep?: (step: MicStep) => void): Promise<void> {
     // No model to load — practice can begin as soon as the mic is live, which
-    // also removes a ~1s stall before the first note.
-    await this.mic.start();
+    // also removes a ~1s stall before the first note. `onStep` reports which
+    // part of that is outstanding, so a stall says which one.
+    await this.mic.start(onStep);
     this.running = true;
     this.recent.clear();
     this.lastAnalysed = this.mic.samplesWritten;
