@@ -340,28 +340,32 @@ export function PracticeScreen({ piece, onExit }: Props) {
               {piece.warnings.map((w) => `${w.feature}: ${w.effect}`).join(' · ')}
             </p>
           )}
+          {/* Title on its own line, controls beneath.
+              //
+              At the music-desk distance the type scale is 1.6x, so the word
+              "Library" alone is 82px of a 208px rail. Sharing a row with the
+              title left the title as a single letter — and the handle is the one
+              control that has to stay big, because it is how you get out. */}
+          <strong className="mb-1 block truncate font-title text-sm text-ink">{piece.title}</strong>
           <div className="mb-0.5 flex items-center justify-between gap-2">
-            <strong className="truncate font-title text-sm text-ink">{piece.title}</strong>
-            <div className="flex shrink-0 items-center">
-              {/* Deliberately small and unlabelled. Recording is for when
-                  something is going wrong on a real phone, and typing a URL
-                  parameter on one is a chore — but it should not look like a
-                  control anyone is meant to press. */}
-              <button
-                onClick={() => setSetting('debugTools', !debugTools)}
-                title={debugTools ? 'Hide developer tools' : 'Show developer tools'}
-                aria-label="Developer tools"
-                className={cx(
-                  'cursor-pointer px-2 py-1 text-xs transition-opacity',
-                  debugTools ? 'opacity-100' : 'opacity-25 hover:opacity-60',
-                )}
-              >
-                🐞
-              </button>
-              <Button variant="quiet" onClick={onExit} data-testid="back-handle">
-                Library
-              </Button>
-            </div>
+            <button
+              onClick={() => setSetting('debugTools', !debugTools)}
+              title={debugTools ? 'Hide developer tools' : 'Show developer tools'}
+              aria-label="Developer tools"
+              className={cx(
+                // Deliberately small and unlabelled. Recording is for when
+                // something is going wrong on a real phone, and typing a URL
+                // parameter on one is a chore — but it should not look like a
+                // control anyone is meant to press.
+                'cursor-pointer px-2 py-1 text-xs transition-opacity',
+                debugTools ? 'opacity-100' : 'opacity-25 hover:opacity-60',
+              )}
+            >
+              🐞
+            </button>
+            <Button variant="quiet" onClick={onExit} data-testid="back-handle">
+              Library
+            </Button>
           </div>
 
           <Segmented
