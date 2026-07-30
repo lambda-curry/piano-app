@@ -29,6 +29,17 @@ export class Playback {
   private ctx: AudioContext | null = null;
   private stopped = true;
   private timers: number[] = [];
+  /**
+   * Playback is routed through a media element rather than straight out.
+   *
+   * iOS silences Web Audio when the ring/silent switch is off, while leaving
+   * media elements audible — which is why a phone with the switch on plays
+   * YouTube fine and this not at all. Nothing in the page can see it: the
+   * context reports `running`, the clock advances, every note is scheduled, and
+   * the sound goes nowhere. Feeding the graph into an <audio> element puts it on
+   * the channel that ignores the switch.
+   */
+  private sink: HTMLAudioElement | null = null;
 
   get playing(): boolean {
     return !this.stopped;
@@ -47,6 +58,20 @@ export class Playback {
 
     const ctx = new AudioContext();
     this.ctx = ctx;
+
+    let out: AudioNode = ctx.destination;
+    if (typeof ctx.createMediaStreamDestination === 'function') {
+      const stream = ctx.createMediaStreamDestination();
+      const el = new Audio();
+      el.srcObject = stream.stream;
+      // Required on iOS, which otherwise takes the stream full-screen. Typed on
+      // HTMLVideoElement only, though Safari honours it on audio too.
+      (el as HTMLMediaElement & { playsInline?: boolean }).playsInline = true;
+      // Same gesture as the tap that got here, so this is allowed to start.
+      void el.play().catch(() => {});
+      this.sink = el;
+      out = stream;
+    }
 
     // iOS starts a new context suspended, and its clock does not advance until
     // it is resumed — so every note gets scheduled for a moment that never
@@ -68,7 +93,7 @@ export class Playback {
     for (const note of audible) {
       const at = startAt + (note.beat - zero) * perBeat;
       const ring = Math.min(MAX_RING, Math.max(0.25, note.duration * perBeat * 0.95));
-      for (const pitch of note.pitches) this.strike(ctx, midiToFreq(pitch), at, ring);
+      for (const pitch of note.pitches) this.strike(ctx, out, midiToFreq(pitch), at, ring);
 
       // Driven by wall clock rather than audio time: the cursor is a visual
       // affordance, and being a frame out matters far less than being simple.
@@ -85,6 +110,11 @@ export class Playback {
     this.stopped = true;
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    if (this.sink) {
+      this.sink.pause();
+      this.sink.srcObject = null;
+      this.sink = null;
+    }
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
   }
@@ -96,12 +126,12 @@ export class Playback {
    * a struck string sound struck rather than electronic, and a fast attack with a
    * long exponential decay so repeated notes stay distinct.
    */
-  private strike(ctx: AudioContext, freq: number, at: number, ring: number): void {
+  private strike(ctx: AudioContext, out: AudioNode, freq: number, at: number, ring: number): void {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(0.22, at + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + ring);
-    gain.connect(ctx.destination);
+    gain.connect(out);
 
     for (const [ratio, level] of [
       [1, 1],
