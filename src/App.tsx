@@ -4,6 +4,7 @@ import { ProgressScreen } from './ui/ProgressScreen';
 import { ImportPanel } from './ui/ImportPanel';
 import { CatalogueScreen } from './ui/CatalogueScreen';
 import { ShelfScreen } from './ui/ShelfScreen';
+import { UpdateBanner } from './ui/UpdateBanner';
 import type { PlayablePiece } from './score/piece';
 
 /**
@@ -26,6 +27,10 @@ type Screen =
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'shelf' });
+
+  // Rendered alongside every screen; it decides for itself whether this is a
+  // moment when a reload would be acceptable, and shows nothing during practice.
+  const banner = <UpdateBanner screen={screen.name} />;
 
   if (screen.name === 'practice') {
     return (
@@ -50,42 +55,61 @@ export function App() {
   }
 
   if (screen.name === 'progress') {
-    return <ProgressScreen onBack={() => setScreen({ name: 'shelf' })} />;
+    return (
+      <>
+        {banner}
+        <ProgressScreen onBack={() => setScreen({ name: 'shelf' })} />
+      </>
+    );
   }
 
   if (screen.name === 'catalogue') {
-    return <CatalogueScreen onAdded={() => {}} onClose={() => setScreen({ name: 'library' })} />;
+    return (
+      <>
+        {banner}
+        <CatalogueScreen onAdded={() => {}} onClose={() => setScreen({ name: 'library' })} />
+      </>
+    );
   }
 
   if (screen.name === 'import') {
     return (
-      <ImportPanel
-        onImported={() => {
-          setScreen({ name: 'library' });
-        }}
-        onClose={() => setScreen({ name: 'library' })}
-      />
+      <>
+        {banner}
+        <ImportPanel
+          onImported={() => {
+            setScreen({ name: 'library' });
+          }}
+          onClose={() => setScreen({ name: 'library' })}
+        />
+      </>
     );
   }
 
   if (screen.name === 'library') {
     return (
-      <LibraryScreen
-        onPick={(piece) => setScreen({ name: 'practice', piece })}
-        onImport={() => setScreen({ name: 'import' })}
-        onBrowse={() => setScreen({ name: 'catalogue' })}
-        onShelfView={() => setScreen({ name: 'shelf' })}
-        onChanged={() => {}}
-      />
+      <>
+        {banner}
+        <LibraryScreen
+          onPick={(piece) => setScreen({ name: 'practice', piece })}
+          onImport={() => setScreen({ name: 'import' })}
+          onBrowse={() => setScreen({ name: 'catalogue' })}
+          onShelfView={() => setScreen({ name: 'shelf' })}
+          onChanged={() => {}}
+        />
+      </>
     );
   }
 
   return (
-    <ShelfScreen
-      onPick={(piece) => setScreen({ name: 'practice', piece })}
-      onLibrary={() => setScreen({ name: 'library' })}
-      onProgress={() => setScreen({ name: 'progress' })}
-      onChanged={() => {}}
-    />
+    <>
+      {banner}
+      <ShelfScreen
+        onPick={(piece) => setScreen({ name: 'practice', piece })}
+        onLibrary={() => setScreen({ name: 'library' })}
+        onProgress={() => setScreen({ name: 'progress' })}
+        onChanged={() => {}}
+      />
+    </>
   );
 }

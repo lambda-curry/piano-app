@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { applyTheme, loadTheme } from './design/theme';
 import { setSetting } from './settings';
+import { registerServiceWorker } from './pwa/register';
 import './design/fonts';
 import './design/app.css';
 
@@ -35,3 +36,7 @@ createRoot(document.getElementById('root')!).render(
     )}
   </StrictMode>,
 );
+
+// After the first render, so registering never delays the score appearing. A
+// waiting update is held as an offer rather than applied — see pwa/update.ts.
+void registerServiceWorker();

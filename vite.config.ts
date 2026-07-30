@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { recordPlugin } from './vite-record-plugin';
+import { manifest, APPLE_TOUCH_ICON, REGISTER_TYPE } from './src/pwa/manifest';
 import { readFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -50,31 +51,25 @@ export default defineConfig({
     tailwindcss(),
     recordPlugin(),
     VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['model/*', 'wasm/*', 'capture-worklet.js'],
-      manifest: {
-        name: 'Piano',
-        short_name: 'Piano',
-        description: 'Learn to read sheet music and play along',
-        theme_color: '#0e1116',
-        background_color: '#0e1116',
-        display: 'standalone',
-        // Landscape is the better reading posture — more measures per line means
-        // fewer breaks — but the library and progress screens read fine upright,
-        // so don't lock her out of either.
-        orientation: 'any',
-        start_url: '/',
-        icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-      },
+      // Prompt, not autoUpdate: a waiting worker must never reload the page on
+      // its own. src/pwa/update.ts explains what that cost mid-practice.
+      registerType: REGISTER_TYPE,
+      // Registered by src/pwa/register.ts instead, so the update becomes an
+      // offer rather than something that happens to the player.
+      injectRegister: null,
+      includeAssets: ['model/*', 'wasm/*', 'capture-worklet.js', APPLE_TOUCH_ICON.src],
+      manifest,
       workbox: {
         // The model and wasm runtime are ~2MB combined and must be cached for
         // offline practice; the default 2MiB cap would silently skip them.
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,wasm,bin,json,png,svg}'],
+        // Take over from a previous autoUpdate worker on the next load rather
+        // than leaving an old one in charge indefinitely.
+        clientsClaim: true,
+        // Never skip waiting: that is the reload this whole change exists to
+        // prevent. The waiting worker activates only when the player asks.
+        skipWaiting: false,
       },
     }),
   ],

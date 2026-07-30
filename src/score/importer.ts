@@ -101,13 +101,51 @@ const changed = () => {
   for (const l of listeners) l();
 };
 
+/**
+ * Whether a stored record is still usable.
+ *
+ * Checked rather than trusted: this is the one store holding data the player
+ * cannot get back by playing again — a score they found, downloaded and
+ * imported. A single bad record used to take the whole library with it, because
+ * one parse failure returned an empty list and the next save wrote that list
+ * back. What survives is worth keeping even when its neighbour is not.
+ */
+function usable(v: unknown): v is ImportedPiece {
+  if (typeof v !== 'object' || v === null) return false;
+  const p = v as Partial<ImportedPiece>;
+  return (
+    typeof p.id === 'string' &&
+    p.id !== '' &&
+    typeof p.xml === 'string' &&
+    p.xml !== '' &&
+    typeof p.title === 'string' &&
+    typeof p.tempo === 'number' &&
+    Number.isFinite(p.tempo)
+  );
+}
+
 export function loadImported(): ImportedPiece[] {
+  let parsed: unknown;
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as ImportedPiece[]) : [];
+    if (!raw) return [];
+    parsed = JSON.parse(raw);
   } catch {
+    // Not JSON at all. Nothing to salvage, and reporting it upward would only
+    // put an error in front of someone who cannot act on it.
     return [];
   }
+
+  // A non-array means something else claimed the key; treat it as empty rather
+  // than letting `.filter` throw on the way out of a plain read.
+  if (!Array.isArray(parsed)) return [];
+
+  return parsed.filter(usable).map((p) => ({
+    ...p,
+    // Written by every save since the feature shipped, but a record that predates
+    // it — or lost it — should still list rather than sort as NaN.
+    addedAt: typeof p.addedAt === 'number' && Number.isFinite(p.addedAt) ? p.addedAt : 0,
+  }));
 }
 
 /**
@@ -117,7 +155,9 @@ export function saveImported(piece: Omit<ImportedPiece, 'id' | 'addedAt'>): Impo
   const existing = loadImported();
   const saved: ImportedPiece = {
     ...piece,
-    id: `imported-${Date.now().toString(36)}`,
+    // Time alone is not unique: two pieces imported in the same millisecond got
+    // the same id, and removing either then removed both.
+    id: `imported-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     addedAt: Date.now(),
   };
 
@@ -133,6 +173,13 @@ export function saveImported(piece: Omit<ImportedPiece, 'id' | 'addedAt'>): Impo
 }
 
 export function removeImported(id: string): void {
-  localStorage.setItem(KEY, JSON.stringify(loadImported().filter((p) => p.id !== id)));
+  // Removing frees space, so this cannot hit the quota — but it can still throw
+  // where storage is disabled outright, and failing to notify would leave the
+  // list showing a piece that is gone.
+  try {
+    localStorage.setItem(KEY, JSON.stringify(loadImported().filter((p) => p.id !== id)));
+  } catch {
+    // Nothing to undo; the list re-reads from storage and stays as it was.
+  }
   changed();
 }

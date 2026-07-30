@@ -12,6 +12,11 @@
     <meta name="theme-color" content="#0e1116" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- iOS ignores the manifest's icons and reads this. Without it, the
+         home-screen icon is a screenshot of the page. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Named so the standalone app is "Piano" rather than the document title. -->
+    <meta name="apple-mobile-web-app-title" content="Piano" />
     <title>Piano</title>
   </head>
   <body>
