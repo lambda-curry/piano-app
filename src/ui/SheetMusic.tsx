@@ -324,7 +324,11 @@ export function SheetMusic({
       instance.zoom = 1;
       instance.render();
 
-      const natural = box.querySelector('svg')?.getBoundingClientRect().height ?? 0;
+      // This instance's own drawing, not whatever SVG happens to be first in the
+      // box: during a layout change there can be two, and the stale one is the
+      // one that answers.
+      const drawn = host.current?.querySelector('svg');
+      const natural = drawn?.getBoundingClientRect().height ?? 0;
       const available = box.clientHeight;
 
       if (natural > 0 && available > 0) {
@@ -346,6 +350,14 @@ export function SheetMusic({
 
     let cancelled = false;
     setLoading(true);
+
+    // Start from an empty host.
+    //
+    // The previous instance's SVG could still be here when the new one measures
+    // itself to auto-fit, and the fit then scaled the new layout against the old
+    // one's height. Toggling between one-line and wrapped compounded it every
+    // time — one long line shrank to a fifth of its size over four toggles.
+    el.replaceChildren();
 
     const instance = new OpenSheetMusicDisplay(el, {
       // autoResize fights a horizontally-scrolling container, which has no
