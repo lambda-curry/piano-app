@@ -7,6 +7,52 @@
 
 import { AUDIO_SAMPLE_RATE } from './constants';
 
+/** Why the microphone is unreachable before we even ask for it. */
+export type MicBlock = 'insecure' | 'unsupported';
+
+export class MicUnavailable extends Error {
+  constructor(readonly reason: MicBlock) {
+    super(`microphone unavailable: ${reason}`);
+    this.name = 'MicUnavailable';
+  }
+}
+
+/**
+ * Whether the microphone can be asked for at all, checked before asking.
+ *
+ * `navigator.mediaDevices` is simply absent in two cases, and reading
+ * `.getUserMedia` off it throws "undefined is not an object" — which is what a
+ * player actually saw after pressing Start. It is not a permission problem and
+ * no amount of allowing the mic fixes it:
+ *
+ *   - the page isn't in a secure context, so the API is withheld;
+ *   - the page is in an embedded browser. Tapping a shared link from a
+ *     messaging app opens a webview, and several of them expose no microphone
+ *     at all. This is the likely one, because the app is shared as a link.
+ *
+ * Both are recoverable by the player, but only if told which it is.
+ */
+export function micBlocked(): MicBlock | null {
+  // Typed optional deliberately: the DOM lib declares mediaDevices as always
+  // present, which is the very assumption that put a TypeError on screen.
+  const media = (navigator as Navigator & { mediaDevices?: MediaDevices }).mediaDevices;
+  if (typeof media?.getUserMedia === 'function') return null;
+  return window.isSecureContext ? 'unsupported' : 'insecure';
+}
+
+/**
+ * What the player can do about it, in their own words.
+ *
+ * Written for someone who was handed a link and pressed a button — no jargon,
+ * and it names the actual gesture, because "open in your browser" is not
+ * obvious when you believe you are already in one.
+ */
+export function micHelp(reason: MicBlock): string {
+  return reason === 'insecure'
+    ? 'This page has to be opened over a secure (https://) link before it can listen. Ask for the link again and open that one.'
+    : "This browser can't reach the microphone, so it can't hear you play. Links tapped inside another app — Messages, Mail, Facebook — often open in a cut-down browser that has no microphone. Open it in Safari or Chrome instead: tap the ••• or compass button at the edge of the screen and choose “Open in browser”.";
+}
+
 export class Mic {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
@@ -61,6 +107,9 @@ export class Mic {
   }
 
   async start(): Promise<void> {
+    const blocked = micBlocked();
+    if (blocked) throw new MicUnavailable(blocked);
+
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         // All three would fight a piano: AGC pumps dynamics, NS treats sustained

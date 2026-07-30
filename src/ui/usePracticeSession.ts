@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Listener } from '../engine/listener';
+import { micHelp, MicUnavailable } from '../audio/mic';
 import { Matcher, type Mode, type StepOutcome, type StepResult } from '../engine/matcher';
 import { load, recordSession } from '../progress/store';
 import { addToShelf } from '../progress/shelf';
@@ -356,9 +357,11 @@ export function usePracticeSession({
     } catch (err) {
       setPhase('setup');
       setError(
-        err instanceof DOMException && err.name === 'NotAllowedError'
-          ? 'Microphone permission denied. Allow the mic and try again.'
-          : String(err),
+        err instanceof MicUnavailable
+          ? micHelp(err.reason)
+          : err instanceof DOMException && err.name === 'NotAllowedError'
+            ? 'Microphone permission denied. Allow the mic and try again.'
+            : String(err),
       );
     }
   }, [timeline, mode, handleNotes, makeMatcher, runLoop, recordOn, wrongNote]);

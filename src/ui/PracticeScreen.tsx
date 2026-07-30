@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Mode } from '../engine/matcher';
 import { load } from '../progress/store';
+import { micBlocked, micHelp } from '../audio/mic';
 import {
   budgetMs,
   nextRung,
@@ -162,6 +163,8 @@ export function PracticeScreen({ piece, onExit }: Props) {
       r.outcome === 'correct' &&
       stepCredit(r.outcome, r.hesitationMs, budgetMs(r.beats, tempo)) < 1,
   ).length;
+  // Checked once: it cannot change while the page is open.
+  const micBlock = useMemo(() => micBlocked(), []);
   const totalNotes = timeline
     ? forHand(timeline, hand).steps.filter((s) => s.pitches.length).length
     : 0;
@@ -305,6 +308,23 @@ export function PracticeScreen({ piece, onExit }: Props) {
       {error && (
         <div className="m-3 rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3 font-title text-sm text-fumbled">
           {error}
+        </div>
+      )}
+
+      {/* Said before Start, not after, and across the screen rather than in the
+          practice rail — the rail is a narrow column, and a paragraph in it
+          pushes Start off the bottom, which is worse than the problem it is
+          explaining.
+
+          Nothing otherwise hints that the microphone is unreachable until the
+          button is pressed, and what came back was a raw TypeError: the API is
+          simply absent, which no amount of allowing the mic will fix. */}
+      {micBlock && phase === 'setup' && (
+        <div className="m-3 self-start rounded-sharp border border-fumbled/40 bg-fumbled/10 p-3">
+          <p className="font-title text-sm leading-normal text-ink">{micHelp(micBlock)}</p>
+          <p className="mt-2 font-label text-2xs uppercase tracking-caps text-ink-muted">
+            Listen still works without it
+          </p>
         </div>
       )}
 
