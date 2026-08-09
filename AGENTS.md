@@ -1,5 +1,7 @@
 # Working in this repo
 
+Last validated: 2026-08-09
+
 A sheet-music reading trainer that listens through the phone's microphone. Read
 `README.md` first for what it does and why the detector is built the way it is.
 
